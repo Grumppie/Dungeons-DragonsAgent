@@ -41,69 +41,77 @@ export function RuntimePlayfield({
 }) {
   return (
     <section className="runtime-playfield">
-      <RuntimeCommandDeck
-        sessionTitle={session?.title}
-        activeScene={activeScene}
-        sceneProgress={sceneProgress}
-        dmStatus={dmStatus}
-        speakerName={speakerName}
-        combat={combat}
-        activeTranscript={activeTranscript}
-        latestDmMessage={null}
-        sceneFacts={sceneFacts}
-      />
-
-      <PlayerVitalsBar controlledCombatant={controlledCombatant} />
-      <BoardTabs value={boardView} onValueChange={onBoardViewChange} />
-
-      {boardView === "map" ? (
-        <SceneGrid
-          key={activeScene?._id || "runtime-scene-grid"}
-          participants={session?.participants || []}
-          currentParticipantId={currentParticipant?._id}
-          controlledCombatantId={controlledCombatant?._id}
-          combat={combat}
+      <div className="runtime-playfield-top">
+        <RuntimeCommandDeck
+          sessionTitle={session?.title}
           activeScene={activeScene}
-          mapInstance={mapInstance}
           sceneProgress={sceneProgress}
-          combatPreview={combatPreview}
-          selectedCell={selectedCell}
-          onSelectCell={onSelectCell}
-          onMovePlayerToken={onMovePlayerToken}
-          onMoveCombatantToCell={onMoveCombatantToCell}
-          selectedCombatTarget={selectedCombatTarget}
-          onSelectTarget={onSelectTarget}
+          dmStatus={dmStatus}
           speakerName={speakerName}
-        />
-      ) : null}
-
-      {boardView === "scene" ? (
-        <SceneDetailsPanel
-          activeScene={activeScene}
-          sceneContext={sceneContext}
+          combat={combat}
+          activeTranscript={activeTranscript}
+          latestDmMessage={null}
           sceneFacts={sceneFacts}
         />
-      ) : null}
 
-      {boardView === "lore" ? (
-        <RuntimeRulesPanel
-          searchQuery={searchQuery}
-          searchResults={searchResults}
-          corpusSources={corpusSources}
-          busy={busy}
-          onSearchQueryChange={onSearchQueryChange}
-          onSearch={onSearch}
-        />
-      ) : null}
+        <div className="runtime-playfield-support">
+          <PlayerVitalsBar controlledCombatant={controlledCombatant} />
+          <section className="runtime-board-tabs-shell">
+            <BoardTabs value={boardView} onValueChange={onBoardViewChange} />
+          </section>
+        </div>
+      </div>
 
-      {boardView === "notes" ? (
-        <NotesPanel
-          sessionId={session?._id}
-          busy={busy}
-          setBusy={setBusy}
-          setError={setError}
-        />
-      ) : null}
+      <div className="runtime-board-stage">
+        {boardView === "map" ? (
+          <SceneGrid
+            key={activeScene?._id || "runtime-scene-grid"}
+            participants={session?.participants || []}
+            currentParticipantId={currentParticipant?._id}
+            controlledCombatantId={controlledCombatant?._id}
+            combat={combat}
+            activeScene={activeScene}
+            mapInstance={mapInstance}
+            sceneProgress={sceneProgress}
+            combatPreview={combatPreview}
+            selectedCell={selectedCell}
+            onSelectCell={onSelectCell}
+            onMovePlayerToken={onMovePlayerToken}
+            onMoveCombatantToCell={onMoveCombatantToCell}
+            selectedCombatTarget={selectedCombatTarget}
+            onSelectTarget={onSelectTarget}
+            speakerName={speakerName}
+          />
+        ) : null}
+
+        {boardView === "scene" ? (
+          <SceneDetailsPanel
+            activeScene={activeScene}
+            sceneContext={sceneContext}
+            sceneFacts={sceneFacts}
+          />
+        ) : null}
+
+        {boardView === "lore" ? (
+          <RuntimeRulesPanel
+            searchQuery={searchQuery}
+            searchResults={searchResults}
+            corpusSources={corpusSources}
+            busy={busy}
+            onSearchQueryChange={onSearchQueryChange}
+            onSearch={onSearch}
+          />
+        ) : null}
+
+        {boardView === "notes" ? (
+          <NotesPanel
+            sessionId={session?._id}
+            busy={busy}
+            setBusy={setBusy}
+            setError={setError}
+          />
+        ) : null}
+      </div>
     </section>
   );
 }

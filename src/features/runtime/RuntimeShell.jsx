@@ -90,60 +90,94 @@ export function RuntimeShell({
   return (
     <div className="runtime-shell runtime-shell-immersive" data-testid="runtime-shell-root">
       <div className="runtime-main-grid">
-        <RuntimePlayfield
-          session={session}
-          currentParticipant={currentParticipant}
-          controlledCombatant={controlledCombatant}
-          combat={combat}
-          activeScene={activeScene}
-          mapInstance={sceneRuntime?.mapInstance}
-          sceneContext={sceneRuntime?.sceneContext}
-          sceneFacts={sceneFacts}
-          sceneProgress={sceneRuntime?.sceneProgress}
-          combatPreview={shellState.combatPreview}
-          boardView={shellState.boardView}
-          onBoardViewChange={shellState.setBoardView}
-          selectedCell={selectedCell}
-          onSelectCell={onSelectCell}
-          onMovePlayerToken={onMovePlayerToken}
-          onMoveCombatantToCell={onMoveCombatantToCell}
-          selectedCombatTarget={selectedCombatTarget}
-          onSelectTarget={onSelectTarget}
-          searchQuery={searchQuery}
-          searchResults={searchResults}
-          corpusSources={corpusSources}
-          activeTranscript={activeTranscript}
-          dmStatus={dmStatus}
-          speakerName={speakerName}
-          busy={busy}
-          setBusy={setBusy}
-          setError={setError}
-          onSearchQueryChange={onSearchQueryChange}
-          onSearch={onSearch}
-        />
-
-        <RightRailBoundary
-          resetKey={`${session?._id || "no-session"}:${currentParticipant?._id || "no-participant"}:${shellState.channelView}`}
-        >
-          <RightRail
-            sessionId={session?._id}
+        <div className="runtime-left-column">
+          <RuntimePlayfield
+            session={session}
             currentParticipant={currentParticipant}
+            controlledCombatant={controlledCombatant}
             combat={combat}
-            sceneRuntime={sceneRuntime}
+            activeScene={activeScene}
+            mapInstance={sceneRuntime?.mapInstance}
+            sceneContext={sceneRuntime?.sceneContext}
+            sceneFacts={sceneFacts}
+            sceneProgress={sceneRuntime?.sceneProgress}
+            combatPreview={shellState.combatPreview}
+            boardView={shellState.boardView}
+            onBoardViewChange={shellState.setBoardView}
+            selectedCell={selectedCell}
+            onSelectCell={onSelectCell}
+            onMovePlayerToken={onMovePlayerToken}
+            onMoveCombatantToCell={onMoveCombatantToCell}
+            selectedCombatTarget={selectedCombatTarget}
+            onSelectTarget={onSelectTarget}
+            searchQuery={searchQuery}
+            searchResults={searchResults}
+            corpusSources={corpusSources}
+            activeTranscript={activeTranscript}
             dmStatus={dmStatus}
+            speakerName={speakerName}
             busy={busy}
-            channelView={shellState.channelView}
-            audioPaused={shellState.audioPaused}
             setBusy={setBusy}
             setError={setError}
-            onChannelViewChange={shellState.setChannelView}
-            onSubmitPrompt={onSubmitPrompt}
-            onPauseAudio={shellState.pauseAudio}
-            onResumeAudio={shellState.resumeAudio}
-            onPlayReply={playReply}
-            onPlayExchange={playExchange}
+            onSearchQueryChange={onSearchQueryChange}
+            onSearch={onSearch}
           />
-        </RightRailBoundary>
+
+          <div className="runtime-bottom-hud">
+            <AvatarDock
+              currentParticipant={currentParticipant}
+              controlledCombatant={controlledCombatant}
+              audioPaused={shellState.audioPaused}
+              onOpenSheet={() => shellState.setSheetMode("sheet")}
+              onOpenSpells={() => shellState.setSheetMode("spells")}
+              onOpenGear={() => shellState.setSheetMode("gear")}
+              onPauseAudio={shellState.pauseAudio}
+              onResumeAudio={shellState.resumeAudio}
+            />
+
+            <div className="runtime-bottom-main">
+              <ActionTray
+                combat={combat}
+                controlledCombatant={controlledCombatant}
+                selectedCombatTarget={selectedCombatTarget}
+                selectedCell={selectedCell}
+                onSelectTarget={onSelectTarget}
+                onPerformCombatAction={onPerformCombatAction}
+                onIssueCombatPreview={onIssueCombatPreview}
+                onConfirmCombatPreview={onConfirmCombatPreview}
+                onPreviewChange={shellState.setCombatPreview}
+                busy={busy}
+                onOpenSheet={() => shellState.setSheetMode("sheet")}
+              />
+              <PlayerStatsStrip controlledCombatant={controlledCombatant} />
+            </div>
+          </div>
+        </div>
+
+        <div className="runtime-right-column">
+          <RightRailBoundary
+            resetKey={`${session?._id || "no-session"}:${currentParticipant?._id || "no-participant"}:${shellState.channelView}`}
+          >
+            <RightRail
+              sessionId={session?._id}
+              currentParticipant={currentParticipant}
+              combat={combat}
+              sceneRuntime={sceneRuntime}
+              dmStatus={dmStatus}
+              busy={busy}
+              channelView={shellState.channelView}
+              audioPaused={shellState.audioPaused}
+              setBusy={setBusy}
+              setError={setError}
+              onChannelViewChange={shellState.setChannelView}
+              onSubmitPrompt={onSubmitPrompt}
+              onPauseAudio={shellState.pauseAudio}
+              onResumeAudio={shellState.resumeAudio}
+              onPlayReply={playReply}
+              onPlayExchange={playExchange}
+            />
+          </RightRailBoundary>
+        </div>
       </div>
 
       <AudioBroadcastPlayer
@@ -165,36 +199,6 @@ export function RuntimeShell({
         onClose={() => onSelectCell(null)}
         onQuickPrompt={handleQuickPrompt}
       />
-
-      <div className="runtime-bottom-hud">
-        <AvatarDock
-          currentParticipant={currentParticipant}
-          controlledCombatant={controlledCombatant}
-          audioPaused={shellState.audioPaused}
-          onOpenSheet={() => shellState.setSheetMode("sheet")}
-          onOpenSpells={() => shellState.setSheetMode("spells")}
-          onOpenGear={() => shellState.setSheetMode("gear")}
-          onPauseAudio={shellState.pauseAudio}
-          onResumeAudio={shellState.resumeAudio}
-        />
-
-        <div className="runtime-bottom-main">
-          <ActionTray
-            combat={combat}
-            controlledCombatant={controlledCombatant}
-            selectedCombatTarget={selectedCombatTarget}
-            selectedCell={selectedCell}
-            onSelectTarget={onSelectTarget}
-            onPerformCombatAction={onPerformCombatAction}
-            onIssueCombatPreview={onIssueCombatPreview}
-            onConfirmCombatPreview={onConfirmCombatPreview}
-            onPreviewChange={shellState.setCombatPreview}
-            busy={busy}
-            onOpenSheet={() => shellState.setSheetMode("sheet")}
-          />
-          <PlayerStatsStrip controlledCombatant={controlledCombatant} />
-        </div>
-      </div>
 
       <SheetDrawer
         combatant={controlledCombatant}

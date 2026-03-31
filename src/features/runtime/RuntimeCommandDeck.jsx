@@ -30,10 +30,25 @@ export function RuntimeCommandDeck({
         : dmStatus === "speaking"
           ? "The latest reply is being spoken now."
           : progressHint;
+  const transcriptPreview = activeTranscript?.transcript?.trim();
 
   return (
     <section className="panel runtime-command-deck">
-      <SceneObjectiveCard activeScene={activeScene || { title: sessionTitle }} />
+      <div className="runtime-command-hero">
+        <SceneObjectiveCard activeScene={activeScene || { title: sessionTitle }} />
+
+        <div className="runtime-signal-card">
+          <p className="eyebrow">DM Pulse</p>
+          <h3>{activeTranscript?.speakerName === "DM" ? "Follow the latest cue" : "Pick a clear action"}</h3>
+          <p className="beta-copy">{nextStepText}</p>
+          {transcriptPreview ? (
+            <blockquote className="runtime-signal-quote">
+              {transcriptPreview}
+            </blockquote>
+          ) : null}
+        </div>
+      </div>
+
       <SceneProgressChips
         activeScene={activeScene}
         sceneProgress={sceneProgress}
@@ -41,14 +56,6 @@ export function RuntimeCommandDeck({
         speakerName={speakerName}
         combat={combat}
       />
-
-      <div className="runtime-command-grid">
-        <div className="runtime-next-step">
-          <p className="eyebrow">What To Do</p>
-          <h3>{activeTranscript?.speakerName === "DM" ? "Follow the latest cue" : "Pick a clear action"}</h3>
-          <p className="beta-copy">{nextStepText}</p>
-        </div>
-      </div>
 
       <SceneEventFeed sceneFacts={sceneFacts} />
     </section>

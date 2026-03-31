@@ -27,9 +27,9 @@ export function AvatarDock({
       </div>
 
       <div className="runtime-avatar-actions">
-        <Button type="button" variant="outline" size="xs" onClick={onOpenSheet}>Sheet</Button>
-        <Button type="button" variant="outline" size="xs" onClick={onOpenSpells}>Spells</Button>
-        <Button type="button" variant="outline" size="xs" onClick={onOpenGear}>Gear</Button>
+        <Button type="button" variant="outline" size="xs" className="runtime-avatar-action-button" onClick={onOpenSheet}>Sheet</Button>
+        <Button type="button" variant="outline" size="xs" className="runtime-avatar-action-button" onClick={onOpenSpells}>Spells</Button>
+        <Button type="button" variant="outline" size="xs" className="runtime-avatar-action-button" onClick={onOpenGear}>Gear</Button>
         <DmAudioControls audioPaused={audioPaused} onPause={onPauseAudio} onResume={onResumeAudio} />
       </div>
     </section>
