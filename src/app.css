@@ -2398,6 +2398,7 @@ button:disabled {
 .runtime-left-column,
 .runtime-right-column,
 .runtime-playfield,
+.runtime-scene-tab,
 .runtime-right-rail,
 .runtime-channel-panel,
 .runtime-scene-details,
@@ -2437,17 +2438,11 @@ button:disabled {
   align-content: start;
 }
 
-.runtime-playfield-top {
+.runtime-playfield-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.86fr);
-  gap: 18px;
-  align-items: stretch;
-}
-
-.runtime-playfield-support {
-  display: grid;
-  gap: 12px;
-  align-content: start;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, auto);
+  gap: 14px;
+  align-items: start;
 }
 
 .runtime-board-tabs-shell {
@@ -2464,6 +2459,10 @@ button:disabled {
 
 .runtime-board-stage > * {
   min-width: 0;
+}
+
+.runtime-scene-tab {
+  gap: 18px;
 }
 
 .runtime-playfield .runtime-map-shell {
@@ -2672,8 +2671,9 @@ button:disabled {
 .runtime-direct-layout,
 .runtime-notes-layout {
   display: grid;
-  grid-template-columns: minmax(180px, 0.72fr) minmax(0, 1.2fr);
-  gap: 12px;
+  grid-template-columns: minmax(260px, 0.7fr) minmax(0, 1.3fr);
+  gap: 16px;
+  align-items: start;
 }
 
 .runtime-direct-participant-list,
@@ -2714,18 +2714,31 @@ button:disabled {
   margin: 0;
   color: #5b4636;
   line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .runtime-note-editor,
 .runtime-direct-thread {
   display: grid;
   gap: 12px;
+  min-width: 0;
 }
 
 .runtime-note-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.runtime-note-editor textarea,
+.runtime-note-editor input {
+  width: 100%;
+  min-width: 0;
 }
 
 .runtime-detail-grid {
@@ -2959,7 +2972,7 @@ button:disabled {
 
 @media (max-width: 1120px) {
   .runtime-main-grid,
-  .runtime-playfield-top,
+  .runtime-playfield-toolbar,
   .runtime-command-hero,
   .runtime-scene-brief,
   .runtime-bottom-hud,

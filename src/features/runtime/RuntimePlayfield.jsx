@@ -41,25 +41,11 @@ export function RuntimePlayfield({
 }) {
   return (
     <section className="runtime-playfield">
-      <div className="runtime-playfield-top">
-        <RuntimeCommandDeck
-          sessionTitle={session?.title}
-          activeScene={activeScene}
-          sceneProgress={sceneProgress}
-          dmStatus={dmStatus}
-          speakerName={speakerName}
-          combat={combat}
-          activeTranscript={activeTranscript}
-          latestDmMessage={null}
-          sceneFacts={sceneFacts}
-        />
-
-        <div className="runtime-playfield-support">
-          <PlayerVitalsBar controlledCombatant={controlledCombatant} />
-          <section className="runtime-board-tabs-shell">
-            <BoardTabs value={boardView} onValueChange={onBoardViewChange} />
-          </section>
-        </div>
+      <div className="runtime-playfield-toolbar">
+        <PlayerVitalsBar controlledCombatant={controlledCombatant} />
+        <section className="runtime-board-tabs-shell">
+          <BoardTabs value={boardView} onValueChange={onBoardViewChange} />
+        </section>
       </div>
 
       <div className="runtime-board-stage">
@@ -85,11 +71,24 @@ export function RuntimePlayfield({
         ) : null}
 
         {boardView === "scene" ? (
-          <SceneDetailsPanel
-            activeScene={activeScene}
-            sceneContext={sceneContext}
-            sceneFacts={sceneFacts}
-          />
+          <div className="runtime-scene-tab">
+            <RuntimeCommandDeck
+              sessionTitle={session?.title}
+              activeScene={activeScene}
+              sceneProgress={sceneProgress}
+              dmStatus={dmStatus}
+              speakerName={speakerName}
+              combat={combat}
+              activeTranscript={activeTranscript}
+              latestDmMessage={null}
+              sceneFacts={sceneFacts}
+            />
+            <SceneDetailsPanel
+              activeScene={activeScene}
+              sceneContext={sceneContext}
+              sceneFacts={sceneFacts}
+            />
+          </div>
         ) : null}
 
         {boardView === "lore" ? (
