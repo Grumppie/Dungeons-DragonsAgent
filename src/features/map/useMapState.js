@@ -12,8 +12,14 @@ import { buildSceneMapLayout } from "../../../shared/mapTemplates";
 function buildCombatantCellMap(combatants) {
   const byCell = new Map();
   for (const combatant of combatants || []) {
-    const x = Math.floor((combatant.positionXFeet ?? combatant.positionFeet ?? 0) / GRID_FEET_PER_CELL);
-    const y = Math.floor((combatant.positionYFeet ?? 0) / GRID_FEET_PER_CELL);
+    const x =
+      typeof combatant.cellX === "number"
+        ? combatant.cellX
+        : Math.floor((combatant.positionXFeet ?? combatant.positionFeet ?? 0) / GRID_FEET_PER_CELL);
+    const y =
+      typeof combatant.cellY === "number"
+        ? combatant.cellY
+        : Math.floor((combatant.positionYFeet ?? 0) / GRID_FEET_PER_CELL);
     byCell.set(makeGridCellKey(x, y), combatant);
   }
   return byCell;

@@ -5,6 +5,7 @@ import {
   healCombatant,
   normalizeEncounterCoordinates,
 } from "./formations";
+import { buildTurnRefreshPatch } from "./actionEconomy";
 import {
   clone,
   getActiveArmorClass,
@@ -16,6 +17,7 @@ import {
 import { rollDie } from "./dice";
 import { getOrCreateAppUser } from "../../lib/auth";
 import { buildEncounterTurnDeadline } from "./timers";
+import { ensureSceneMapInstance } from "../world/mapInstances";
 
 export {
   clone,
@@ -67,6 +69,7 @@ export async function createEncounterForScene(
   { sessionId, runId, scene, participants, activate },
 ) {
   const partySize = participants.filter((participant) => participant.status !== "left").length;
+  const mapInstance = await ensureSceneMapInstance(ctx, { scene });
   const now = Date.now();
   const turnTimerEndsAt = activate ? await buildEncounterTurnDeadline(ctx, sessionId, now) : undefined;
   const encounterId = await ctx.db.insert("combatEncounters", {
@@ -89,9 +92,9 @@ export async function createEncounterForScene(
   });
 
   const activeParticipants = participants.filter((participant) => participant.status !== "left");
-  const playerCombatants = buildPlayerFormation(activeParticipants, partySize);
+  const playerCombatants = buildPlayerFormation(activeParticipants, partySize, mapInstance);
   const enemyRoster = buildEnemyRoster(partySize, scene.encounterScale);
-  const enemyCombatants = buildEnemyFormation(enemyRoster);
+  const enemyCombatants = buildEnemyFormation(enemyRoster, mapInstance);
   const combatants = [...playerCombatants, ...enemyCombatants];
   const insertedIds = [];
 
@@ -120,9 +123,15 @@ export async function createEncounterForScene(
       positionFeet: combatant.positionFeet,
       positionXFeet: combatant.positionXFeet,
       positionYFeet: combatant.positionYFeet,
+      cellX: combatant.cellX,
+      cellY: combatant.cellY,
       attackProfiles: combatant.attackProfiles,
       spellProfiles: combatant.spellProfiles,
       resources: combatant.resources,
+      movementRemainingFeet: combatant.movementRemainingFeet,
+      actionAvailable: combatant.actionAvailable,
+      bonusActionAvailable: combatant.bonusActionAvailable,
+      reactionAvailable: combatant.reactionAvailable,
       conditions: combatant.conditions,
       deathSaves: combatant.deathSaves,
       concentration: combatant.concentration,
@@ -134,6 +143,7 @@ export async function createEncounterForScene(
     });
     insertedIds.push({
       _id: combatantId,
+      ...combatant,
       initiativeTotal,
       initiativeRoll: combatant.initiativeRoll,
       name: combatant.name,
@@ -152,6 +162,16 @@ export async function createEncounterForScene(
     turnTimerEndsAt,
     updatedAt: now,
   });
+
+  if (activate && firstCombatantId) {
+    const firstCombatant = insertedIds.find((combatant) => combatant._id === firstCombatantId);
+    if (firstCombatant) {
+      await ctx.db.patch(firstCombatantId, {
+        ...buildTurnRefreshPatch(firstCombatant),
+        updatedAt: now,
+      });
+    }
+  }
 
   await writeEvent(
     ctx,
@@ -310,6 +330,10 @@ export async function advanceToNextCombatant(ctx, encounterId) {
       turnTimerEndsAt: await buildEncounterTurnDeadline(ctx, encounter.sessionId),
       updatedAt: Date.now(),
     });
+    await ctx.db.patch(nextId, {
+      ...buildTurnRefreshPatch(nextCombatant),
+      updatedAt: Date.now(),
+    });
     return nextCombatant;
   }
 
@@ -372,6 +396,12 @@ export async function activateCombatEncounter(ctx, encounterId) {
     turnTimerEndsAt: firstLiving ? await buildEncounterTurnDeadline(ctx, encounter.sessionId) : undefined,
     updatedAt: Date.now(),
   });
+  if (firstLiving) {
+    await ctx.db.patch(firstLiving._id, {
+      ...buildTurnRefreshPatch(firstLiving),
+      updatedAt: Date.now(),
+    });
+  }
   await writeEvent(
     ctx,
     encounterId,

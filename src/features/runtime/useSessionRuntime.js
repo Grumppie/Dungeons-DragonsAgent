@@ -20,6 +20,7 @@ export function useSessionRuntime() {
   const chooseArchetype = useMutation(api.sessions.chooseArchetype);
   const startAdventureFallback = useMutation(api.sessions.startAdventure);
   const performCombatAction = useMutation(api.combat.performAction);
+  const moveActiveCombatantToCell = useMutation(api.combat.moveActiveCombatantToCell);
   const issueCombatPreview = useMutation(api.combat.issuePreview);
   const confirmCombatPreview = useMutation(api.combat.confirmPreview);
   const primeEncounter = useMutation(api.combat.primeEncounter);
@@ -104,6 +105,7 @@ export function useSessionRuntime() {
     startAdventure,
     startAdventureFallback,
     performCombatAction,
+    moveActiveCombatantToCell,
     issueCombatPreview,
     confirmCombatPreview,
     searchCorpus,

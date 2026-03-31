@@ -1,5 +1,7 @@
 import React from "react";
 
+import { getCombatantMovementRemaining } from "../../contracts/combat";
+
 function formatSpellSlots(resources) {
   const entries = Object.entries(resources?.spellSlots || {});
   if (!entries.length) {
@@ -26,10 +28,10 @@ export function PlayerVitalsBar({ controlledCombatant }) {
   const vitals = [
     { label: "HP", value: `${controlledCombatant.currentHp}/${controlledCombatant.maxHp}` },
     { label: "AC", value: controlledCombatant.armorClass },
-    { label: "Move", value: `${controlledCombatant.speed} ft` },
+    { label: "Move", value: `${getCombatantMovementRemaining(controlledCombatant)}/${controlledCombatant.speed} ft` },
     { label: "Spell Slots", value: formatSpellSlots(controlledCombatant.resources) },
     { label: "Weapon", value: formatWeapon(controlledCombatant) },
-    { label: "Concentration", value: controlledCombatant.concentration?.condition || "None" },
+    { label: "Concentration", value: controlledCombatant.concentration?.spellKey || "None" },
   ];
 
   return (

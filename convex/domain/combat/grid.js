@@ -1,17 +1,19 @@
+import {
+  getCombatantCell,
+  getGridDistanceFeet as getGridDistanceFeetFromBoard,
+  syncCombatantPositionFields,
+} from "./board";
+
 export function getCombatantPosition(combatant) {
+  const cell = getCombatantCell(combatant);
   return {
-    xFeet: combatant.positionXFeet ?? combatant.positionFeet ?? 0,
-    yFeet: combatant.positionYFeet ?? 0,
+    xFeet: syncCombatantPositionFields(cell.x, cell.y).positionXFeet,
+    yFeet: syncCombatantPositionFields(cell.x, cell.y).positionYFeet,
   };
 }
 
 export function getGridDistanceFeet(left, right) {
-  const leftPosition = getCombatantPosition(left);
-  const rightPosition = getCombatantPosition(right);
-  return Math.max(
-    Math.abs(leftPosition.xFeet - rightPosition.xFeet),
-    Math.abs(leftPosition.yFeet - rightPosition.yFeet),
-  );
+  return getGridDistanceFeetFromBoard(left, right);
 }
 
 export function isOccupiedPosition(combatants, xFeet, yFeet, ignoreCombatantId) {
@@ -22,7 +24,8 @@ export function isOccupiedPosition(combatants, xFeet, yFeet, ignoreCombatantId) 
     if (combatant.isDead) {
       return false;
     }
-    const position = getCombatantPosition(combatant);
-    return position.xFeet === xFeet && position.yFeet === yFeet;
+    const cell = getCombatantCell(combatant);
+    return syncCombatantPositionFields(cell.x, cell.y).positionXFeet === xFeet &&
+      syncCombatantPositionFields(cell.x, cell.y).positionYFeet === yFeet;
   });
 }

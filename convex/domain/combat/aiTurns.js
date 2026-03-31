@@ -1,9 +1,19 @@
-import { getCombatantPosition, getGridDistanceFeet, isOccupiedPosition } from "./grid";
+import {
+  findCombatPath,
+  getCombatantCell,
+  getGridDistanceCells,
+  getGridDistanceFeet,
+  hasLineOfSight,
+  isCombatCellWalkable,
+  syncCombatantPositionFields,
+  trimPathToMovement,
+} from "./board";
 import { applyDamageToCombatant } from "./formations";
 import { getActiveArmorClass, getLivingBySide, getSaveBonus } from "./helpers";
 import { rollDie, rollDice } from "./dice";
 import { completeEncounter, writeEvent } from "./encounterState";
 import { advanceToNextCombatant } from "./state";
+import { getSceneMapInstance } from "../world/mapInstances";
 
 export function getNearestEnemy(actor, combatants, side) {
   const candidates = combatants.filter(
@@ -25,63 +35,62 @@ export function getNearestEnemy(actor, combatants, side) {
   }, candidates[0]);
 }
 
-function stepToward(current, target, stepFeet) {
-  if (current === target || stepFeet <= 0) {
-    return current;
+function buildApproachCandidates(mapInstance, target, combatants, actorId, desiredRangeFeet) {
+  const rangeCells = Math.max(1, Math.ceil(desiredRangeFeet / 5));
+  const targetCell = getCombatantCell(target);
+  const candidates = [];
+
+  for (let y = targetCell.y - rangeCells; y <= targetCell.y + rangeCells; y += 1) {
+    for (let x = targetCell.x - rangeCells; x <= targetCell.x + rangeCells; x += 1) {
+      if (getGridDistanceCells({ x, y }, targetCell) > rangeCells) {
+        continue;
+      }
+      if (
+        !isCombatCellWalkable({
+          mapInstance,
+          x,
+          y,
+          combatants,
+          ignoreCombatantId: actorId,
+        })
+      ) {
+        continue;
+      }
+      candidates.push({ x, y });
+    }
   }
-  return current < target ? current + stepFeet : current - stepFeet;
+
+  return candidates;
 }
 
-export function approachTargetPosition(actor, target, combatants, desiredRange = 5) {
-  const actorPosition = getCombatantPosition(actor);
-  const targetPosition = getCombatantPosition(target);
-  const currentDistance = getGridDistanceFeet(actor, target);
-  if (currentDistance <= desiredRange) {
-    return actorPosition;
-  }
+function findBestApproachPath(mapInstance, actor, target, combatants, desiredRangeFeet) {
+  const actorCell = getCombatantCell(actor);
+  const candidates = buildApproachCandidates(
+    mapInstance,
+    target,
+    combatants,
+    actor._id,
+    desiredRangeFeet,
+  );
+  let bestPath = null;
 
-  let remainingFeet = Math.min(actor.speed, currentDistance - desiredRange);
-  let nextXFeet = actorPosition.xFeet;
-  let nextYFeet = actorPosition.yFeet;
-
-  while (remainingFeet > 0) {
-    const proposedXFeet = stepToward(nextXFeet, targetPosition.xFeet, 5);
-    const proposedYFeet = stepToward(nextYFeet, targetPosition.yFeet, 5);
-    const candidateMoves = [];
-
-    if (proposedXFeet !== nextXFeet && proposedYFeet !== nextYFeet) {
-      candidateMoves.push({ xFeet: proposedXFeet, yFeet: proposedYFeet });
+  for (const candidate of candidates) {
+    const path = findCombatPath({
+      mapInstance,
+      combatants,
+      start: actorCell,
+      goal: candidate,
+      ignoreCombatantId: actor._id,
+    });
+    if (!path || path.length < 2) {
+      continue;
     }
-    if (proposedXFeet !== nextXFeet) {
-      candidateMoves.push({ xFeet: proposedXFeet, yFeet: nextYFeet });
-    }
-    if (proposedYFeet !== nextYFeet) {
-      candidateMoves.push({ xFeet: nextXFeet, yFeet: proposedYFeet });
-    }
-
-    const nextMove = candidateMoves.find(
-      (candidate) => !isOccupiedPosition(combatants, candidate.xFeet, candidate.yFeet, actor._id),
-    );
-    if (!nextMove) {
-      break;
-    }
-
-    nextXFeet = nextMove.xFeet;
-    nextYFeet = nextMove.yFeet;
-    remainingFeet -= 5;
-
-    const trialActor = {
-      ...actor,
-      positionFeet: nextXFeet,
-      positionXFeet: nextXFeet,
-      positionYFeet: nextYFeet,
-    };
-    if (getGridDistanceFeet(trialActor, target) <= desiredRange) {
-      break;
+    if (!bestPath || path.length < bestPath.length) {
+      bestPath = path;
     }
   }
 
-  return { xFeet: nextXFeet, yFeet: nextYFeet };
+  return bestPath;
 }
 
 export async function resolveEnemyTurn(ctx, encounterId, combatant) {
@@ -93,6 +102,7 @@ export async function resolveEnemyTurn(ctx, encounterId, combatant) {
     .query("combatants")
     .withIndex("by_encounter", (q) => q.eq("encounterId", encounterId))
     .collect();
+  const mapInstance = await getSceneMapInstance(ctx, encounter.sceneId);
   const target = getNearestEnemy(combatant, combatants, "party");
   if (!target) {
     const partyCombatants = combatants.filter((entry) => entry.side === "party" && !entry.isDead);
@@ -106,32 +116,48 @@ export async function resolveEnemyTurn(ctx, encounterId, combatant) {
   const attackProfile = combatant.attackProfiles[0];
   const distance = getGridDistanceFeet(target, combatant);
   let nextCombatant = combatant;
-  if (attackProfile.rangeFeet <= 5 && distance > 5) {
-    const movedPosition = approachTargetPosition(combatant, target, combatants, 5);
-    await ctx.db.patch(combatant._id, {
-      positionFeet: movedPosition.xFeet,
-      positionXFeet: movedPosition.xFeet,
-      positionYFeet: movedPosition.yFeet,
-      updatedAt: Date.now(),
-    });
-    nextCombatant = {
-      ...combatant,
-      positionFeet: movedPosition.xFeet,
-      positionXFeet: movedPosition.xFeet,
-      positionYFeet: movedPosition.yFeet,
-    };
-    await writeEvent(
-      ctx,
-      encounterId,
-      encounter.round,
-      "move",
-      `${combatant.displayName || combatant.name} closes to melee.`,
-      {
-        from: getCombatantPosition(combatant),
-        to: movedPosition,
-      },
-      combatant._id,
-    );
+
+  if (distance > attackProfile.rangeFeet) {
+    const path = mapInstance
+      ? findBestApproachPath(mapInstance, combatant, target, combatants, attackProfile.rangeFeet)
+      : null;
+    if (path?.length) {
+      const trimmed = trimPathToMovement(
+        path,
+        combatant.movementRemainingFeet ?? combatant.speed,
+      );
+      if (trimmed.destination) {
+        await ctx.db.patch(combatant._id, {
+          ...syncCombatantPositionFields(trimmed.destination.x, trimmed.destination.y),
+          movementRemainingFeet: Math.max(
+            0,
+            (combatant.movementRemainingFeet ?? combatant.speed) - trimmed.feetUsed,
+          ),
+          updatedAt: Date.now(),
+        });
+        nextCombatant = {
+          ...combatant,
+          ...syncCombatantPositionFields(trimmed.destination.x, trimmed.destination.y),
+          movementRemainingFeet: Math.max(
+            0,
+            (combatant.movementRemainingFeet ?? combatant.speed) - trimmed.feetUsed,
+          ),
+        };
+        await writeEvent(
+          ctx,
+          encounterId,
+          encounter.round,
+          "move",
+          `${combatant.displayName || combatant.name} closes the distance.`,
+          {
+            from: getCombatantCell(combatant),
+            to: trimmed.destination,
+            feetUsed: trimmed.feetUsed,
+          },
+          combatant._id,
+        );
+      }
+    }
   }
 
   const currentTargetDistance = getGridDistanceFeet(target, nextCombatant);
@@ -148,13 +174,30 @@ export async function resolveEnemyTurn(ctx, encounterId, combatant) {
     return advanceToNextCombatant(ctx, encounterId);
   }
 
-  const attackRoll = rollDie(20);
+  if (mapInstance && !hasLineOfSight(mapInstance, nextCombatant, target)) {
+    await writeEvent(
+      ctx,
+      encounterId,
+      encounter.round,
+      "npc-turn",
+      `${combatant.displayName || combatant.name} cannot draw a clean line on ${target.displayName || target.name}.`,
+      { targetId: target._id },
+      combatant._id,
+    );
+    return advanceToNextCombatant(ctx, encounterId);
+  }
+
+  const firstRoll = rollDie(20);
+  const secondRoll = target.conditions?.includes("dodging") ? rollDie(20) : null;
+  const attackRoll = secondRoll == null ? firstRoll : Math.min(firstRoll, secondRoll);
   const totalAttack = attackRoll + attackProfile.attackBonus;
   const targetAc = getActiveArmorClass(target);
   const hit = attackRoll === 20 || totalAttack >= targetAc;
   let result = `${combatant.displayName || combatant.name} attacks ${target.displayName || target.name}.`;
   const payload = {
     attackRoll,
+    firstRoll,
+    secondRoll,
     attackBonus: attackProfile.attackBonus,
     totalAttack,
     targetAc,
@@ -164,31 +207,35 @@ export async function resolveEnemyTurn(ctx, encounterId, combatant) {
   if (hit) {
     const damage = rollDice(attackProfile.damageFormula, { critical: attackRoll === 20 });
     const damagedTarget = applyDamageToCombatant(target, damage.total);
-    await ctx.db.patch(target._id, {
+    const targetPatch = {
       currentHp: damagedTarget.currentHp,
       tempHp: damagedTarget.tempHp,
       isDowned: damagedTarget.isDowned,
       isDead: damagedTarget.isDead,
       deathSaves: damagedTarget.deathSaves,
       updatedAt: Date.now(),
-    });
+    };
     if (target.concentration?.active && damage.total > 0) {
       const concentrationDc = Math.max(10, Math.ceil(damage.total / 2));
       const conRoll = rollDie(20) + getSaveBonus(target, "con");
       if (conRoll < concentrationDc) {
-        await ctx.db.patch(target._id, {
-          concentration: { active: false },
-          conditions: target.conditions.filter((condition) => condition !== "shield-of-faith"),
-          updatedAt: Date.now(),
-        });
+        targetPatch.concentration = { active: false };
+        targetPatch.conditions = target.conditions.filter(
+          (condition) => condition !== target.concentration?.effectCondition,
+        );
       }
     }
+    await ctx.db.patch(target._id, targetPatch);
     result = `${combatant.displayName || combatant.name} hits ${target.displayName || target.name} for ${damage.total} ${attackProfile.damageType} damage.`;
     payload.damage = damage;
     payload.targetId = target._id;
     payload.targetHp = damagedTarget.currentHp;
   }
 
+  await ctx.db.patch(combatant._id, {
+    actionAvailable: false,
+    updatedAt: Date.now(),
+  });
   await writeEvent(ctx, encounterId, encounter.round, "npc-attack", result, payload, combatant._id);
   const refreshedCombatants = await ctx.db
     .query("combatants")

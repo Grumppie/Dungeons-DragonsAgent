@@ -115,6 +115,18 @@ body {
   color: #1f5d39;
 }
 
+.status-pill.ready {
+  background: rgba(214, 239, 223, 0.94);
+  border-color: rgba(63, 126, 86, 0.22);
+  color: #1f5d39;
+}
+
+.status-pill.spent {
+  background: rgba(102, 86, 73, 0.12);
+  border-color: rgba(73, 48, 32, 0.12);
+  color: #6c5544;
+}
+
 .architecture-panel {
   margin-top: 24px;
 }
@@ -2036,6 +2048,25 @@ button:disabled {
 
 .runtime-action-list {
   gap: 8px;
+}
+
+.runtime-action-group {
+  display: grid;
+  gap: 8px;
+}
+
+.runtime-action-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.runtime-action-group-head span {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(77, 52, 38, 0.66);
 }
 
 .runtime-action-list button {

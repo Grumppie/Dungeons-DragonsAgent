@@ -23,6 +23,7 @@ export function RuntimePlayfield({
   selectedCell,
   onSelectCell,
   onMovePlayerToken,
+  onMoveCombatantToCell,
   selectedCombatTarget,
   onSelectTarget,
   searchQuery,
@@ -59,6 +60,7 @@ export function RuntimePlayfield({
           key={activeScene?._id || "runtime-scene-grid"}
           participants={session?.participants || []}
           currentParticipantId={currentParticipant?._id}
+          controlledCombatantId={controlledCombatant?._id}
           combat={combat}
           activeScene={activeScene}
           mapInstance={mapInstance}
@@ -66,6 +68,7 @@ export function RuntimePlayfield({
           selectedCell={selectedCell}
           onSelectCell={onSelectCell}
           onMovePlayerToken={onMovePlayerToken}
+          onMoveCombatantToCell={onMoveCombatantToCell}
           selectedCombatTarget={selectedCombatTarget}
           onSelectTarget={onSelectTarget}
           speakerName={speakerName}

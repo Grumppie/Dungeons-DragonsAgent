@@ -160,6 +160,7 @@ export default function BetaLobbyApp() {
               onConfirmCombatPreview={actions.handleConfirmCombatPreview}
               onSubmitPrompt={actions.handleSubmitScenePrompt}
               onMovePlayerToken={actions.handleMovePlayerToken}
+              onMoveCombatantToCell={actions.handleMoveCombatantToCell}
             />
           )}
 

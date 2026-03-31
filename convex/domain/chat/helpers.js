@@ -92,13 +92,13 @@ export async function projectDirectThreads(ctx, {
   threads,
   currentParticipantId,
 }) {
-  const participantIds = new Set();
+  const participantIds = new Map();
   for (const thread of threads) {
-    participantIds.add(String(thread.participantAId));
-    participantIds.add(String(thread.participantBId));
+    participantIds.set(String(thread.participantAId), thread.participantAId);
+    participantIds.set(String(thread.participantBId), thread.participantBId);
   }
   const participants = await Promise.all(
-    [...participantIds].map((id) => ctx.db.get(id)),
+    [...participantIds.values()].map((id) => ctx.db.get(id)),
   );
   const participantMap = new Map(participants.filter(Boolean).map((entry) => [String(entry._id), entry]));
 

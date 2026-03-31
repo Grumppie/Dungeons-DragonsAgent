@@ -6,6 +6,7 @@ export function useRuntimeHandlers({
   startAdventure,
   startAdventureFallback,
   performCombatAction,
+  moveActiveCombatantToCell,
   issueCombatPreview,
   confirmCombatPreview,
   searchCorpus,
@@ -155,6 +156,26 @@ export function useRuntimeHandlers({
     }
   }
 
+  async function handleMoveCombatantToCell(cellX, cellY) {
+    if (!session) {
+      return;
+    }
+    setBusy("combat:move");
+    setError("");
+    try {
+      await moveActiveCombatantToCell({
+        sessionId: session._id,
+        cellX,
+        cellY,
+      });
+      setSelectedCell(null);
+    } catch (moveError) {
+      setError(String(moveError));
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function handleConfirmCombatPreview(previewId) {
     if (!session) {
       return;
@@ -254,6 +275,7 @@ export function useRuntimeHandlers({
     handleStartAdventure,
     handlePerformCombatAction,
     handleIssueCombatPreview,
+    handleMoveCombatantToCell,
     handleConfirmCombatPreview,
     handleSearchCorpus,
     handleSubmitScenePrompt,

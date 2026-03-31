@@ -1,61 +1,64 @@
 import React, { useMemo, useState } from "react";
-import { GRID_FEET_PER_CELL } from "../../contracts/ui";
+
+import {
+  COMBAT_ACTIVATION_LABELS,
+  getCombatantMovementRemaining,
+  getProfileActivationType,
+  getSpecialCombatActions,
+  isControlledCombatTurn,
+  shouldRenderProfileInTray,
+} from "../../contracts/combat";
 import { CombatPreviewPopover } from "./CombatPreviewPopover";
 import { TurnTimer } from "./TurnTimer";
 
-function getCombatantCoordinates(combatant) {
-  return {
-    xFeet: combatant.positionXFeet ?? combatant.positionFeet ?? 0,
-    yFeet: combatant.positionYFeet ?? 0,
-  };
-}
+function buildProfileActions(controlledCombatant) {
+  const actions = [];
 
-function buildMovementOptions(controlledCombatant, combatants) {
-  if (!controlledCombatant) {
-    return [];
-  }
-  const occupiedPositions = new Set(
-    combatants
-      .filter((combatant) => combatant._id !== controlledCombatant._id && !combatant.isDead)
-      .map((combatant) => {
-        const position = getCombatantCoordinates(combatant);
-        return `${position.xFeet}:${position.yFeet}`;
-      }),
-  );
-  const actorPosition = getCombatantCoordinates(controlledCombatant);
-  const options = [];
-  for (let xFeet = 0; xFeet <= 55; xFeet += GRID_FEET_PER_CELL) {
-    for (let yFeet = 0; yFeet <= 35; yFeet += GRID_FEET_PER_CELL) {
-      const distanceFeet = Math.max(Math.abs(xFeet - actorPosition.xFeet), Math.abs(yFeet - actorPosition.yFeet));
-      if (distanceFeet > controlledCombatant.speed) {
-        continue;
-      }
-      const key = `${xFeet}:${yFeet}`;
-      if ((xFeet !== actorPosition.xFeet || yFeet !== actorPosition.yFeet) && occupiedPositions.has(key)) {
-        continue;
-      }
-      options.push({ xFeet, yFeet, key });
+  for (const profile of controlledCombatant?.attackProfiles || []) {
+    if (!shouldRenderProfileInTray(profile)) {
+      continue;
     }
+    actions.push({
+      key: profile.key,
+      label: profile.name,
+      source: "profile",
+      actionType: "attack",
+      activationType: getProfileActivationType(profile, "action"),
+      profile,
+    });
   }
-  return options;
+
+  for (const profile of controlledCombatant?.spellProfiles || []) {
+    if (!shouldRenderProfileInTray(profile)) {
+      continue;
+    }
+    actions.push({
+      key: profile.key,
+      label: profile.name,
+      source: "profile",
+      actionType: "castSpell",
+      activationType: getProfileActivationType(profile, "action"),
+      profile,
+    });
+  }
+
+  return actions;
 }
 
-function buildPreview(profile, actor, target) {
-  if (!profile) {
-    return null;
+function getActivationState(controlledCombatant, activationType) {
+  if (!controlledCombatant) {
+    return "spent";
   }
-  const areaTemplate = profile.name?.toLowerCase().includes("burning hands")
-    ? "15 ft cone"
-    : profile.name?.toLowerCase().includes("fireball")
-      ? "20 ft radius"
-      : "single target";
-  return {
-    name: profile.name,
-    range: profile.rangeFeet || 5,
-    areaTemplate,
-    targetName: target ? target.displayName || target.name : actor.displayName || actor.name,
-    formula: profile.damageFormula || profile.healFormula || "special",
-  };
+  if (activationType === "action") {
+    return controlledCombatant.actionAvailable ? "ready" : "spent";
+  }
+  if (activationType === "bonus") {
+    return controlledCombatant.bonusActionAvailable ? "ready" : "spent";
+  }
+  if (activationType === "reaction") {
+    return controlledCombatant.reactionAvailable ? "ready" : "spent";
+  }
+  return "ready";
 }
 
 export function ActionTray({
@@ -63,7 +66,6 @@ export function ActionTray({
   controlledCombatant,
   selectedCombatTarget,
   selectedCell,
-  onSelectTarget,
   onPerformCombatAction,
   onIssueCombatPreview,
   onConfirmCombatPreview,
@@ -72,103 +74,157 @@ export function ActionTray({
 }) {
   const [pendingAction, setPendingAction] = useState(null);
   const [serverPreview, setServerPreview] = useState(null);
-  const isMyTurn = combat?.currentCombatant?._id && controlledCombatant?._id === combat.currentCombatant._id;
+  const isMyTurn = isControlledCombatTurn(combat, controlledCombatant);
   const target = useMemo(
     () => combat?.combatants?.find((combatant) => combatant._id === selectedCombatTarget) || null,
     [combat?.combatants, selectedCombatTarget],
   );
-  const movementOptions = useMemo(
-    () => buildMovementOptions(controlledCombatant, combat?.combatants || []),
-    [combat?.combatants, controlledCombatant],
-  );
-  const preview = pendingAction?.profile ? buildPreview(pendingAction.profile, controlledCombatant, target) : null;
+  const movementRemaining = getCombatantMovementRemaining(controlledCombatant);
+  const trayActions = useMemo(() => {
+    const grouped = {
+      action: [],
+      bonus: [],
+      free: [],
+      reaction: [],
+    };
+    for (const entry of buildProfileActions(controlledCombatant)) {
+      grouped[entry.activationType] ||= [];
+      grouped[entry.activationType].push(entry);
+    }
+    for (const entry of getSpecialCombatActions(controlledCombatant)) {
+      grouped[entry.activationType] ||= [];
+      grouped[entry.activationType].push({
+        ...entry,
+        source: "special",
+      });
+    }
+    return grouped;
+  }, [controlledCombatant]);
+
   if (!controlledCombatant) {
     return null;
   }
 
-  async function confirmPendingAction() {
-    if (!pendingAction && !serverPreview) {
-      return;
-    }
-    if (serverPreview?.previewId) {
-      await onConfirmCombatPreview(serverPreview.previewId);
-      setPendingAction(null);
-      setServerPreview(null);
-      return;
-    }
-
-    if (pendingAction.type === "move") {
-      const destinationXFeet = (selectedCell?.x ?? 0) * GRID_FEET_PER_CELL;
-      const destinationYFeet = (selectedCell?.y ?? 0) * GRID_FEET_PER_CELL;
-      const preview = await onIssueCombatPreview({
-        type: "move",
-        destinationXFeet,
-        destinationYFeet,
-      });
-      setServerPreview(preview);
-      return;
-    }
-  }
-
-  async function requestActionPreview(actionDraft) {
-    setPendingAction(actionDraft);
+  async function requestProfilePreview(entry) {
+    setPendingAction(entry);
     const preview = await onIssueCombatPreview({
-      type: actionDraft.type,
-      profileKey: actionDraft.profile.key,
+      type: entry.actionType,
+      profileKey: entry.profile.key,
       targetCombatantId:
-        actionDraft.profile.targetSide === "self" ? controlledCombatant._id : selectedCombatTarget,
+        entry.profile.targetSide === "self" || entry.profile.targetSide === "ally"
+          ? controlledCombatant._id
+          : selectedCombatTarget,
     });
     setServerPreview(preview);
+  }
+
+  async function triggerSpecialAction(entry) {
+    setPendingAction(null);
+    setServerPreview(null);
+    await onPerformCombatAction({
+      type: entry.type,
+      activationType: entry.activationType,
+    });
+  }
+
+  async function confirmPendingAction() {
+    if (!serverPreview?.previewId) {
+      return;
+    }
+    await onConfirmCombatPreview(serverPreview.previewId);
+    setPendingAction(null);
+    setServerPreview(null);
+  }
+
+  function renderActionButtons(activationType) {
+    const items = trayActions[activationType] || [];
+    if (!items.length) {
+      return <p className="beta-copy">No {COMBAT_ACTIVATION_LABELS[activationType].toLowerCase()} options.</p>;
+    }
+
+    return (
+      <div className="runtime-action-list">
+        {items.map((entry) => {
+          const requiresTarget =
+            entry.source === "profile" &&
+            entry.profile.targetSide !== "self" &&
+            entry.profile.targetSide !== "ally";
+          const disabled =
+            !isMyTurn ||
+            getActivationState(controlledCombatant, entry.activationType) !== "ready" ||
+            (requiresTarget && !selectedCombatTarget) ||
+            busy.startsWith("combat:");
+
+          return (
+            <button
+              key={entry.key}
+              type="button"
+              disabled={disabled}
+              onClick={() =>
+                entry.source === "profile"
+                  ? requestProfilePreview(entry)
+                  : triggerSpecialAction(entry)
+              }
+            >
+              {entry.label}
+            </button>
+          );
+        })}
+      </div>
+    );
   }
 
   return (
     <section className="panel runtime-action-tray">
       <div className="runtime-transcript-head">
         <div>
-          <p className="eyebrow">Actions</p>
-          <h3>{isMyTurn ? "Choose, preview, confirm" : "Waiting for turn"}</h3>
+          <p className="eyebrow">Combat</p>
+          <h3>{isMyTurn ? "Your turn" : "Waiting on the initiative order"}</h3>
         </div>
         <button type="button" className="secondary" onClick={onOpenSheet}>Sheet</button>
       </div>
 
       <div className="action-tray-status">
         <span className="status-pill">Target: {target ? target.displayName || target.name : "none"}</span>
-        <span className="status-pill">Cell: {selectedCell ? `${selectedCell.x},${selectedCell.y}` : "none"}</span>
+        <span className="status-pill">Focus: {selectedCell ? `${selectedCell.x},${selectedCell.y}` : "none"}</span>
+        <span className="status-pill">Move: {movementRemaining}/{controlledCombatant.speed} ft</span>
+        <span className={`status-pill ${controlledCombatant.actionAvailable ? "ready" : "spent"}`}>Action {controlledCombatant.actionAvailable ? "ready" : "spent"}</span>
+        <span className={`status-pill ${controlledCombatant.bonusActionAvailable ? "ready" : "spent"}`}>Bonus {controlledCombatant.bonusActionAvailable ? "ready" : "spent"}</span>
+        <span className={`status-pill ${controlledCombatant.reactionAvailable ? "ready" : "spent"}`}>Reaction {controlledCombatant.reactionAvailable ? "ready" : "spent"}</span>
         <TurnTimer turnTimerEndsAt={combat?.encounter?.turnTimerEndsAt} />
       </div>
 
+      <p className="beta-copy">
+        {isMyTurn
+          ? `Click an open tile on the board to move up to ${movementRemaining} ft before ending your turn.`
+          : "Board movement unlocks only on your turn."}
+      </p>
+
       <div className="runtime-action-groups">
-        <div className="runtime-action-list">
-          {(controlledCombatant.attackProfiles || []).map((profile) => (
+        {["action", "bonus", "free"].map((activationType) => (
+          <div key={activationType} className="runtime-action-group">
+            <div className="runtime-action-group-head">
+              <strong>{COMBAT_ACTIVATION_LABELS[activationType]}</strong>
+              <span>{getActivationState(controlledCombatant, activationType)}</span>
+            </div>
+            {renderActionButtons(activationType)}
+          </div>
+        ))}
+
+        <div className="runtime-action-group">
+          <div className="runtime-action-group-head">
+            <strong>Turn</strong>
+            <span>{isMyTurn ? "active" : "locked"}</span>
+          </div>
+          <div className="runtime-action-list">
             <button
-              key={profile.key}
               type="button"
-              disabled={!isMyTurn}
-              onClick={() => requestActionPreview({ type: "attack", profile })}
+              disabled={!isMyTurn || busy === "combat:endTurn"}
+              onClick={() => onPerformCombatAction({ type: "endTurn" })}
             >
-              {profile.name}
+              End Turn
             </button>
-          ))}
-        </div>
-        <div className="runtime-action-list">
-          {(controlledCombatant.spellProfiles || []).map((profile) => (
-            <button
-              key={profile.key}
-              type="button"
-              disabled={!isMyTurn}
-              onClick={() => requestActionPreview({ type: "castSpell", profile })}
-            >
-              {profile.name}
-            </button>
-          ))}
-        </div>
-        <div className="runtime-action-list">
-          <button type="button" disabled={!isMyTurn} onClick={() => setPendingAction({ type: "move" })}>
-            Move
-          </button>
-          <button type="button" disabled={!isMyTurn || busy === "combat:endTurn"} onClick={() => onPerformCombatAction({ type: "endTurn" })}>
-            End Turn
-          </button>
+          </div>
         </div>
       </div>
 
@@ -176,8 +232,8 @@ export function ActionTray({
         pendingAction={pendingAction}
         controlledCombatant={controlledCombatant}
         selectedCell={selectedCell}
-        movementOptions={movementOptions}
-        preview={preview}
+        movementOptions={[]}
+        preview={pendingAction?.profile || null}
         serverPreview={serverPreview}
         busy={busy}
         isMyTurn={isMyTurn}

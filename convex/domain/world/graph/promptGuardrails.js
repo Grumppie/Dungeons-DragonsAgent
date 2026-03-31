@@ -4,7 +4,7 @@ const EXPLICIT_ABILITY_PATTERNS = [
   /(?:^|\b)cast\s+([a-z][a-z' -]{2,40})/i,
   /(?:^|\b)use\s+([a-z][a-z' -]{2,40})/i,
   /(?:^|\b)activate\s+([a-z][a-z' -]{2,40})/i,
-  /\b(misty step|fireball|magic missile|counterspell|dimension door|teleport|invisibility|shield of faith|healing word|sacred flame|burning hands|fire bolt|second wind|action surge|cunning action)\b/i,
+  /(?:^|\b)(misty\s*step(?:ping)?|fireball|magic missile|counterspell|dimension door|teleport(?:ing)?|invisibility|shield of faith|healing word|sacred flame|burning hands|fire bolt|second wind|action surge|cunning action)\b/i,
 ];
 
 function normalizeName(value) {
@@ -53,8 +53,13 @@ function looksLikeAbilityUse(utterance) {
   const normalized = normalizeName(utterance);
   return (
     /\bcast\b/.test(normalized) ||
+    /\bspell\b/.test(normalized) ||
+    /\bcantrip\b/.test(normalized) ||
+    /\bbonus action\b/.test(normalized) ||
+    /\breaction\b/.test(normalized) ||
     /\bteleport\b/.test(normalized) ||
     /\bmisty step\b/.test(normalized) ||
+    /\bmisty stepping\b/.test(normalized) ||
     /\bfireball\b/.test(normalized) ||
     /\bmagic missile\b/.test(normalized)
   );
@@ -90,6 +95,13 @@ export function evaluatePromptGuardrail({ participant, combat, utterance }) {
     return {
       blocked: true,
       reply: buildCombatRedirectReply(actorSheet, matchedProfile),
+    };
+  }
+
+  if (isCombatActive && !matchedProfile && looksLikeAbilityUse(utterance)) {
+    return {
+      blocked: true,
+      reply: buildOffSheetReply(actorSheet, explicitAbility || "that off-sheet combat ability"),
     };
   }
 

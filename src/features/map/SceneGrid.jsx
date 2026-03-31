@@ -7,6 +7,7 @@ import { useMapState } from "./useMapState";
 export function SceneGrid({
   participants,
   currentParticipantId,
+  controlledCombatantId,
   combat,
   activeScene,
   mapInstance,
@@ -14,6 +15,7 @@ export function SceneGrid({
   selectedCell,
   onSelectCell,
   onMovePlayerToken,
+  onMoveCombatantToCell,
   selectedCombatTarget,
   onSelectTarget,
   speakerName,
@@ -63,6 +65,17 @@ export function SceneGrid({
                 });
                 if (cell.combatant?.side === "enemy" && onSelectTarget) {
                   onSelectTarget(cell.combatant._id);
+                }
+                if (
+                  mapState.combatActive &&
+                  onMoveCombatantToCell &&
+                  controlledCombatantId &&
+                  combat?.currentCombatant?._id === controlledCombatantId &&
+                  !cell.combatant &&
+                  !cell.templateCell?.blocked
+                ) {
+                  void onMoveCombatantToCell(cell.x, cell.y);
+                  return;
                 }
                 if (
                   !mapState.combatActive &&

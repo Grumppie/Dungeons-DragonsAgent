@@ -13,6 +13,7 @@ import {
   writeEvent,
 } from "./domain/combat/encounterState";
 import { primeCombatEncounter, resolvePendingTurns } from "./domain/combat/aiTurns";
+import { getSceneMapInstance } from "./domain/world/mapInstances";
 
 async function loadEncounterActor(ctx, sessionId) {
   const user = await getOrCreateAppUser(ctx);
@@ -59,6 +60,87 @@ async function loadEncounterActor(ctx, sessionId) {
   };
 }
 
+async function loadRefreshedActorState(ctx, encounterId, participantId) {
+  const combatants = await ctx.db
+    .query("combatants")
+    .withIndex("by_encounter", (q) => q.eq("encounterId", encounterId))
+    .collect();
+  const actor = combatants.find((combatant) => combatant.participantId === participantId);
+  return {
+    combatants,
+    actor,
+  };
+}
+
+function shouldAdvanceTurnAfterAction(action, actor) {
+  if (action.type === "endTurn") {
+    return true;
+  }
+  if (!actor) {
+    return true;
+  }
+  return actor.isDead || actor.currentHp <= 0 || actor.isDowned;
+}
+
+async function runCombatAction(ctx, { sessionId, action }) {
+  const { encounter, participant, actor } = await loadEncounterActor(ctx, sessionId);
+
+  await backfillEncounterCoordinates(ctx, encounter._id);
+  const refreshedEncounter = await ctx.db.get(encounter._id);
+  if (!refreshedEncounter) {
+    throw new Error("Combat encounter could not be refreshed.");
+  }
+  const { combatants, actor: refreshedActor } = await loadRefreshedActorState(
+    ctx,
+    encounter._id,
+    participant._id,
+  );
+  if (!refreshedActor) {
+    throw new Error("No player combatant was found for this participant.");
+  }
+
+  if (refreshedEncounter.currentCombatantId !== refreshedActor._id) {
+    throw new Error("It is not your turn.");
+  }
+  if (refreshedEncounter.turnTimerEndsAt && Date.now() > refreshedEncounter.turnTimerEndsAt) {
+    await writeEvent(
+      ctx,
+      refreshedEncounter._id,
+      refreshedEncounter.round,
+      "turn-expired",
+      `${refreshedActor.displayName || refreshedActor.name} ran out of time.`,
+      { actorId: refreshedActor._id },
+      refreshedActor._id,
+    );
+    await resolvePendingTurns(ctx, refreshedEncounter._id);
+    throw new Error("Your turn expired before the action was confirmed.");
+  }
+
+  const normalizedAction =
+    action.type === "secondWind"
+      ? { ...action, type: "castSpell", profileKey: "second-wind" }
+      : action.type === "shieldOfFaith"
+        ? { ...action, type: "castSpell", profileKey: "shield-of-faith" }
+        : action;
+
+  await applyPlayerAction(ctx, refreshedEncounter, refreshedActor, combatants, normalizedAction);
+
+  const afterActionEncounter = await ctx.db.get(refreshedEncounter._id);
+  if (!afterActionEncounter) {
+    throw new Error("Combat encounter could not be refreshed.");
+  }
+  const afterActionState = await loadRefreshedActorState(ctx, refreshedEncounter._id, participant._id);
+  if (shouldAdvanceTurnAfterAction(normalizedAction, afterActionState.actor)) {
+    await resolvePendingTurns(ctx, refreshedEncounter._id);
+  }
+
+  const finalEncounter = await ctx.db.get(refreshedEncounter._id);
+  if (!finalEncounter) {
+    throw new Error("Combat encounter could not be refreshed.");
+  }
+  return loadCombatSnapshot(ctx, finalEncounter);
+}
+
 export const getForSession = query({
   args: {
     sessionId: v.id("gameSessions"),
@@ -75,52 +157,25 @@ export const performAction = mutation({
         v.literal("castSpell"),
         v.literal("move"),
         v.literal("endTurn"),
+        v.literal("dash"),
+        v.literal("disengage"),
+        v.literal("dodge"),
         v.literal("secondWind"),
         v.literal("shieldOfFaith"),
+      ),
+      activationType: v.optional(
+        v.union(v.literal("action"), v.literal("bonus"), v.literal("reaction"), v.literal("free")),
       ),
       profileKey: v.optional(v.string()),
       targetCombatantId: v.optional(v.id("combatants")),
       destinationXFeet: v.optional(v.number()),
       destinationYFeet: v.optional(v.number()),
+      destinationCellX: v.optional(v.number()),
+      destinationCellY: v.optional(v.number()),
     }),
   },
   handler: async (ctx, args) => {
-    const { encounter, combatants, actor } = await loadEncounterActor(ctx, args.sessionId);
-
-    await backfillEncounterCoordinates(ctx, encounter._id);
-
-    if (encounter.currentCombatantId !== actor._id) {
-      throw new Error("It is not your turn.");
-    }
-    if (encounter.turnTimerEndsAt && Date.now() > encounter.turnTimerEndsAt) {
-      await writeEvent(
-        ctx,
-        encounter._id,
-        encounter.round,
-        "turn-expired",
-        `${actor.displayName || actor.name} ran out of time.`,
-        { actorId: actor._id },
-        actor._id,
-      );
-      await resolvePendingTurns(ctx, encounter._id);
-      throw new Error("Your turn expired before the action was confirmed.");
-    }
-
-    const normalizedAction =
-      args.action.type === "secondWind"
-        ? { ...args.action, type: "castSpell", profileKey: "second-wind" }
-        : args.action.type === "shieldOfFaith"
-          ? { ...args.action, type: "castSpell", profileKey: "shield-of-faith" }
-          : args.action;
-
-    await applyPlayerAction(ctx, encounter, actor, combatants, normalizedAction);
-    await resolvePendingTurns(ctx, encounter._id);
-
-    const refreshedEncounter = await ctx.db.get(encounter._id);
-    if (!refreshedEncounter) {
-      throw new Error("Combat encounter could not be refreshed.");
-    }
-    return loadCombatSnapshot(ctx, refreshedEncounter);
+    return runCombatAction(ctx, args);
   },
 });
 
@@ -136,29 +191,39 @@ export const issuePreview = mutation({
     }),
   },
   handler: async (ctx, args) => {
-    const { encounter, combatants, actor } = await loadEncounterActor(ctx, args.sessionId);
+    const { encounter, participant } = await loadEncounterActor(ctx, args.sessionId);
+    await backfillEncounterCoordinates(ctx, encounter._id);
+    const refreshedEncounter = await ctx.db.get(encounter._id);
+    if (!refreshedEncounter) {
+      throw new Error("Combat encounter could not be refreshed.");
+    }
+    const { combatants, actor } = await loadRefreshedActorState(ctx, encounter._id, participant._id);
+    if (!actor) {
+      throw new Error("No player combatant was found for this participant.");
+    }
 
-    if (encounter.currentCombatantId !== actor._id) {
+    if (refreshedEncounter.currentCombatantId !== actor._id) {
       throw new Error("It is not your turn.");
     }
-    if (encounter.turnTimerEndsAt && Date.now() > encounter.turnTimerEndsAt) {
+    if (refreshedEncounter.turnTimerEndsAt && Date.now() > refreshedEncounter.turnTimerEndsAt) {
       throw new Error("Your turn has already expired.");
     }
 
-    const payload = buildPreviewPayload(encounter, actor, combatants, args.action);
+    const mapInstance = await getSceneMapInstance(ctx, refreshedEncounter.sceneId);
+    const payload = buildPreviewPayload(refreshedEncounter, actor, combatants, args.action, mapInstance);
     const previewId = await ctx.db.insert("actionPreviews", {
       actorId: actor._id,
-      encounterId: encounter._id,
-      turnRevision: encounter.turnRevision ?? 0,
+      encounterId: refreshedEncounter._id,
+      turnRevision: refreshedEncounter.turnRevision ?? 0,
       payload,
-      expiresAt: encounter.turnTimerEndsAt || Date.now() + 10000,
+      expiresAt: refreshedEncounter.turnTimerEndsAt || Date.now() + 10000,
       createdAt: Date.now(),
     });
     return {
       previewId,
       ...payload,
-      expiresAt: encounter.turnTimerEndsAt || Date.now() + 10000,
-      turnRevision: encounter.turnRevision ?? 0,
+      expiresAt: refreshedEncounter.turnTimerEndsAt || Date.now() + 10000,
+      turnRevision: refreshedEncounter.turnRevision ?? 0,
     };
   },
 });
@@ -169,7 +234,16 @@ export const confirmPreview = mutation({
     previewId: v.id("actionPreviews"),
   },
   handler: async (ctx, args) => {
-    const { session, run, encounter, actor, combatants } = await loadEncounterActor(ctx, args.sessionId);
+    const { session, run, encounter, participant } = await loadEncounterActor(ctx, args.sessionId);
+    await backfillEncounterCoordinates(ctx, encounter._id);
+    const refreshedEncounter = await ctx.db.get(encounter._id);
+    if (!refreshedEncounter) {
+      throw new Error("Combat encounter could not be refreshed.");
+    }
+    const { combatants, actor } = await loadRefreshedActorState(ctx, encounter._id, participant._id);
+    if (!actor) {
+      throw new Error("No player combatant was found for this participant.");
+    }
     const preview = await ctx.db.get(args.previewId);
     if (!preview) {
       throw new Error("Preview not found.");
@@ -177,25 +251,47 @@ export const confirmPreview = mutation({
     if (!run?.currentCombatEncounterId || run.currentCombatEncounterId !== preview.encounterId) {
       throw new Error("preview_stale");
     }
-    if (encounter._id !== preview.encounterId || encounter.status !== "active") {
+    if (refreshedEncounter._id !== preview.encounterId || refreshedEncounter.status !== "active") {
       throw new Error("preview_stale");
     }
-    if ((encounter.turnRevision ?? 0) !== preview.turnRevision) {
+    if ((refreshedEncounter.turnRevision ?? 0) !== preview.turnRevision) {
       throw new Error("preview_stale");
     }
     if (
       Date.now() > preview.expiresAt ||
-      (encounter.turnTimerEndsAt && Date.now() > encounter.turnTimerEndsAt)
+      (refreshedEncounter.turnTimerEndsAt && Date.now() > refreshedEncounter.turnTimerEndsAt)
     ) {
       throw new Error("turn_expired");
     }
-    if (encounter.currentCombatantId !== actor._id || actor._id !== preview.actorId) {
+    if (refreshedEncounter.currentCombatantId !== actor._id || actor._id !== preview.actorId) {
       throw new Error("actor_no_longer_active");
     }
 
-    await applyPlayerAction(ctx, encounter, actor, combatants, preview.payload.action);
-    await resolvePendingTurns(ctx, encounter._id);
+    await applyPlayerAction(ctx, refreshedEncounter, actor, combatants, preview.payload.action);
+    const afterActionState = await loadRefreshedActorState(ctx, refreshedEncounter._id, participant._id);
+    if (shouldAdvanceTurnAfterAction(preview.payload.action, afterActionState.actor)) {
+      await resolvePendingTurns(ctx, refreshedEncounter._id);
+    }
     return { ok: true, sessionId: session._id };
+  },
+});
+
+export const moveActiveCombatantToCell = mutation({
+  args: {
+    sessionId: v.id("gameSessions"),
+    cellX: v.number(),
+    cellY: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const result = await runCombatAction(ctx, {
+      sessionId: args.sessionId,
+      action: {
+        type: "move",
+        destinationCellX: args.cellX,
+        destinationCellY: args.cellY,
+      },
+    });
+    return result;
   },
 });
 

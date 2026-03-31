@@ -36,6 +36,7 @@ export function RuntimeShell({
   onConfirmCombatPreview,
   onSubmitPrompt,
   onMovePlayerToken,
+  onMoveCombatantToCell,
 }) {
   const {
     activeScene,
@@ -101,6 +102,7 @@ export function RuntimeShell({
           selectedCell={selectedCell}
           onSelectCell={onSelectCell}
           onMovePlayerToken={onMovePlayerToken}
+          onMoveCombatantToCell={onMoveCombatantToCell}
           selectedCombatTarget={selectedCombatTarget}
           onSelectTarget={onSelectTarget}
           searchQuery={searchQuery}

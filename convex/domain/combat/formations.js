@@ -1,3 +1,4 @@
+import { buildSpawnCellsForSide, getCombatantCell, normalizeCombatantCells, syncCombatantPositionFields } from "./board";
 import { ENEMY_TEMPLATES, PLAYER_SHEETS } from "./sheets";
 import { rollDie } from "./dice";
 import { clone } from "./helpers";
@@ -5,14 +6,15 @@ import { clone } from "./helpers";
 export function buildPlayerCombatant({
   participant,
   sheetKey,
-  positionXFeet,
-  positionYFeet,
+  cellX,
+  cellY,
   partySize,
 }) {
   const sheet = PLAYER_SHEETS[sheetKey];
   if (!sheet) {
     throw new Error(`Unknown archetype sheet: ${sheetKey}`);
   }
+  const position = syncCombatantPositionFields(cellX, cellY);
   return {
     participantId: participant._id,
     kind: "player",
@@ -29,12 +31,14 @@ export function buildPlayerCombatant({
     initiativeRoll: rollDie(20),
     initiativeTotal: 0,
     speed: sheet.speed,
-    positionFeet: positionXFeet,
-    positionXFeet,
-    positionYFeet,
+    ...position,
     attackProfiles: clone(sheet.attackProfiles),
     spellProfiles: clone(sheet.spellProfiles),
     resources: clone(sheet.resources),
+    movementRemainingFeet: sheet.speed,
+    actionAvailable: true,
+    bonusActionAvailable: true,
+    reactionAvailable: true,
     conditions: [],
     deathSaves: { successes: 0, failures: 0 },
     concentration: { active: false },
@@ -72,6 +76,9 @@ export function buildEnemyCombatant({ templateKey, index, baseXFeet, baseYFeet }
   if (!template) {
     throw new Error(`Unknown enemy template: ${templateKey}`);
   }
+  const cellX = Math.round(baseXFeet / 5);
+  const cellY = Math.round(baseYFeet / 5);
+  const position = syncCombatantPositionFields(cellX, cellY);
   return {
     participantId: undefined,
     kind: "enemy",
@@ -88,12 +95,14 @@ export function buildEnemyCombatant({ templateKey, index, baseXFeet, baseYFeet }
     initiativeRoll: rollDie(20),
     initiativeTotal: 0,
     speed: template.speed,
-    positionFeet: baseXFeet,
-    positionXFeet: baseXFeet,
-    positionYFeet: baseYFeet,
+    ...position,
     attackProfiles: clone(template.attackProfiles),
     spellProfiles: clone(template.spellProfiles),
     resources: clone(template.resources),
+    movementRemainingFeet: template.speed,
+    actionAvailable: true,
+    bonusActionAvailable: true,
+    reactionAvailable: true,
     conditions: [],
     deathSaves: { successes: 0, failures: 0 },
     concentration: { active: false },
@@ -113,28 +122,31 @@ export function buildFormationYFeet(count) {
   return Array.from({ length: count }, (_, index) => startFeet + index * spacingFeet);
 }
 
-export function buildPlayerFormation(participants, partySize) {
-  const yPositionsFeet = buildFormationYFeet(participants.length);
+export function buildPlayerFormation(participants, partySize, mapInstance) {
+  const spawnCells = buildSpawnCellsForSide(mapInstance, "party", participants.length);
   return participants.map((participant, index) =>
     buildPlayerCombatant({
       participant,
       sheetKey: participant.archetypeKey,
-      positionXFeet: 10,
-      positionYFeet: yPositionsFeet[index] ?? index * 10,
+      cellX: spawnCells[index]?.x ?? 2,
+      cellY: spawnCells[index]?.y ?? index + 1,
       partySize,
     }),
   );
 }
 
-export function buildEnemyFormation(enemyRoster) {
-  const yPositionsFeet = buildFormationYFeet(enemyRoster.length);
+export function buildEnemyFormation(enemyRoster, mapInstance) {
+  const spawnCells = buildSpawnCellsForSide(mapInstance, "enemy", enemyRoster.length);
   return enemyRoster.map((templateKey, index) => {
-    const baseXFeet = templateKey === "archer" ? 55 : templateKey === "brute" ? 45 : 50;
+    const cell = spawnCells[index] || {
+      x: templateKey === "archer" ? 10 : templateKey === "brute" ? 9 : 10,
+      y: index + 1,
+    };
     return buildEnemyCombatant({
       templateKey,
       index,
-      baseXFeet,
-      baseYFeet: yPositionsFeet[index] ?? index * 10,
+      baseXFeet: cell.x * 5,
+      baseYFeet: cell.y * 5,
     });
   });
 }
@@ -147,101 +159,61 @@ export async function backfillEncounterCoordinates(ctx, encounterId) {
 
   const missingCoordinates = combatants.filter(
     (combatant) =>
-      typeof combatant.positionXFeet !== "number" || typeof combatant.positionYFeet !== "number",
+      typeof combatant.positionXFeet !== "number" ||
+      typeof combatant.positionYFeet !== "number" ||
+      typeof combatant.cellX !== "number" ||
+      typeof combatant.cellY !== "number" ||
+      typeof combatant.movementRemainingFeet !== "number" ||
+      typeof combatant.actionAvailable !== "boolean" ||
+      typeof combatant.bonusActionAvailable !== "boolean" ||
+      typeof combatant.reactionAvailable !== "boolean",
   );
   if (!missingCoordinates.length) {
-    return combatants;
+    return normalizeCombatantCells(combatants);
   }
 
-  const groupedCombatants = {
-    party: combatants.filter((combatant) => combatant.side === "party"),
-    enemy: combatants.filter((combatant) => combatant.side === "enemy"),
-  };
-
-  const yByGroup = {
-    party: buildFormationYFeet(groupedCombatants.party.length),
-    enemy: buildFormationYFeet(groupedCombatants.enemy.length),
-  };
-
-  for (const [side, sideCombatants] of Object.entries(groupedCombatants)) {
-    const orderedSideCombatants = [...sideCombatants].sort((left, right) =>
-      (left.displayName || left.name).localeCompare(right.displayName || right.name),
-    );
-
-    for (const [index, combatant] of orderedSideCombatants.entries()) {
-      if (
-        typeof combatant.positionXFeet === "number" &&
-        typeof combatant.positionYFeet === "number"
-      ) {
-        continue;
-      }
-      const xFeet =
-        typeof combatant.positionFeet === "number"
-          ? combatant.positionFeet
-          : side === "party"
-            ? 10
-            : 45;
-      const yFeet = yByGroup[side][index] ?? index * 10;
-      await ctx.db.patch(combatant._id, {
-        positionFeet: xFeet,
-        positionXFeet: xFeet,
-        positionYFeet: yFeet,
-        updatedAt: Date.now(),
-      });
-    }
-  }
-
-  return ctx.db
-    .query("combatants")
-    .withIndex("by_encounter", (q) => q.eq("encounterId", encounterId))
-    .collect();
-}
-
-export function normalizeEncounterCoordinates(combatants) {
-  const groupedCombatants = {
-    party: combatants.filter((combatant) => combatant.side === "party"),
-    enemy: combatants.filter((combatant) => combatant.side === "enemy"),
-  };
-
-  const yByGroup = {
-    party: buildFormationYFeet(groupedCombatants.party.length),
-    enemy: buildFormationYFeet(groupedCombatants.enemy.length),
-  };
-
-  const indexById = new Map();
-  for (const [side, sideCombatants] of Object.entries(groupedCombatants)) {
-    const orderedSideCombatants = [...sideCombatants].sort((left, right) =>
-      (left.displayName || left.name).localeCompare(right.displayName || right.name),
-    );
-    orderedSideCombatants.forEach((combatant, index) => {
-      indexById.set(combatant._id, { side, index });
+  for (const combatant of missingCoordinates) {
+    const cell = getCombatantCell(combatant);
+    await ctx.db.patch(combatant._id, {
+      ...syncCombatantPositionFields(cell.x, cell.y),
+      movementRemainingFeet:
+        typeof combatant.movementRemainingFeet === "number"
+          ? combatant.movementRemainingFeet
+          : combatant.speed,
+      actionAvailable:
+        typeof combatant.actionAvailable === "boolean" ? combatant.actionAvailable : true,
+      bonusActionAvailable:
+        typeof combatant.bonusActionAvailable === "boolean"
+          ? combatant.bonusActionAvailable
+          : true,
+      reactionAvailable:
+        typeof combatant.reactionAvailable === "boolean" ? combatant.reactionAvailable : true,
+      updatedAt: Date.now(),
     });
   }
 
-  return combatants.map((combatant) => {
-    if (
-      typeof combatant.positionXFeet === "number" &&
-      typeof combatant.positionYFeet === "number"
-    ) {
-      return combatant;
-    }
-    const positionMeta = indexById.get(combatant._id);
-    const xFeet =
-      typeof combatant.positionFeet === "number"
-        ? combatant.positionFeet
-        : positionMeta?.side === "party"
-          ? 10
-          : 45;
-    const yFeet = positionMeta
-      ? yByGroup[positionMeta.side][positionMeta.index] ?? positionMeta.index * 10
-      : 0;
-    return {
-      ...combatant,
-      positionFeet: xFeet,
-      positionXFeet: xFeet,
-      positionYFeet: yFeet,
-    };
-  });
+  return normalizeCombatantCells(
+    await ctx.db
+    .query("combatants")
+    .withIndex("by_encounter", (q) => q.eq("encounterId", encounterId))
+    .collect(),
+  );
+}
+
+export function normalizeEncounterCoordinates(combatants) {
+  return normalizeCombatantCells(combatants).map((combatant) => ({
+    ...combatant,
+    movementRemainingFeet:
+      typeof combatant.movementRemainingFeet === "number"
+        ? combatant.movementRemainingFeet
+        : combatant.speed,
+    actionAvailable:
+      typeof combatant.actionAvailable === "boolean" ? combatant.actionAvailable : true,
+    bonusActionAvailable:
+      typeof combatant.bonusActionAvailable === "boolean" ? combatant.bonusActionAvailable : true,
+    reactionAvailable:
+      typeof combatant.reactionAvailable === "boolean" ? combatant.reactionAvailable : true,
+  }));
 }
 
 export function applyDamageToCombatant(combatant, damage) {

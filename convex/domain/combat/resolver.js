@@ -1,9 +1,30 @@
-import { getCombatantPosition, getGridDistanceFeet, isOccupiedPosition } from "./grid";
+import {
+  consumeActivation,
+  consumeMovement,
+  getActivationType,
+  getMovementRemainingFeet,
+  grantActionSurge,
+  isDisengaging,
+  isDodging,
+  markDisengaging,
+  markDodging,
+} from "./actionEconomy";
+import {
+  FEET_PER_CELL,
+  findCombatPath,
+  getCombatantCell,
+  getGridDistanceCells,
+  getGridDistanceFeet,
+  hasLineOfSight,
+  syncCombatantPositionFields,
+  trimPathToMovement,
+} from "./board";
 import { rollDie, rollDice } from "./dice";
 import { consumeResource, consumeSpellSlot } from "./resources";
 import { applyDamageToCombatant, healCombatant } from "./formations";
 import { clone, getActiveArmorClass, getLivingBySide, getSaveBonus } from "./helpers";
 import { completeEncounter, writeEvent } from "./encounterState";
+import { getSceneMapInstance } from "../world/mapInstances";
 
 export async function finalizeEncounterIfResolved(ctx, encounterId) {
   const refreshedCombatants = await ctx.db
@@ -31,54 +52,434 @@ export async function finalizeEncounterIfResolved(ctx, encounterId) {
   return false;
 }
 
-export async function applyPlayerAction(ctx, encounter, actor, combatants, action) {
-  const combatantMap = new Map(combatants.map((combatant) => [combatant._id, combatant]));
-  const profile =
-    action.type === "attack"
-      ? actor.attackProfiles.find((entry) => entry.key === action.profileKey)
-      : actor.spellProfiles.find((entry) => entry.key === action.profileKey);
+function getResolvedProfile(actor, action) {
+  if (action.type === "attack") {
+    return actor.attackProfiles.find((entry) => entry.key === action.profileKey) || null;
+  }
 
-  if (action.type === "move") {
-    const destinationXFeet = Number(action.destinationXFeet);
-    const destinationYFeet = Number(action.destinationYFeet);
+  if (action.type === "castSpell") {
+    return actor.spellProfiles.find((entry) => entry.key === action.profileKey) || null;
+  }
+
+  return null;
+}
+
+function buildCombatantMap(combatants) {
+  return new Map(combatants.map((combatant) => [combatant._id, clone(combatant)]));
+}
+
+function getResolvedTarget({ actor, action, profile, combatantMap }) {
+  if (profile.targetSide === "self") {
+    return actor;
+  }
+
+  if (!action.targetCombatantId) {
+    return null;
+  }
+
+  return combatantMap.get(action.targetCombatantId) || null;
+}
+
+function assertTargetRequirements({ actor, target, action, profile }) {
+  if (profile.targetSide === "enemy" && !target) {
+    throw new Error("An enemy target is required.");
+  }
+  if (profile.targetSide === "ally" && !target) {
+    throw new Error("An ally target is required.");
+  }
+  if (profile.targetSide === "self" && action.targetCombatantId && action.targetCombatantId !== actor._id) {
+    throw new Error("Self-targeting actions cannot select a different target.");
+  }
+}
+
+function consumeProfileResources(profile, resources) {
+  let nextResources = clone(resources);
+  if (profile.resourceKey) {
+    nextResources = consumeResource(nextResources, profile.resourceKey);
+  }
+  if (profile.slotLevel) {
+    nextResources = consumeSpellSlot(nextResources, profile.slotLevel);
+  }
+  return nextResources;
+}
+
+function resolveAttackRoll({ attacker, target, profile, disadvantage = false }) {
+  const firstRoll = rollDie(20);
+  const secondRoll = disadvantage ? rollDie(20) : null;
+  const attackRoll = disadvantage ? Math.min(firstRoll, secondRoll) : firstRoll;
+  const totalAttack = attackRoll + profile.attackBonus;
+  const targetAc = getActiveArmorClass(target);
+  const hit = attackRoll === 20 || totalAttack >= targetAc;
+
+  return {
+    attackRoll,
+    firstRoll,
+    secondRoll,
+    totalAttack,
+    targetAc,
+    hit,
+    critical: attackRoll === 20,
+    disadvantage,
+  };
+}
+
+async function patchDamagedTarget(ctx, target, damageTotal) {
+  const damagedTarget = applyDamageToCombatant(target, damageTotal);
+  let nextTarget = {
+    ...target,
+    ...damagedTarget,
+  };
+
+  const targetPatch = {
+    currentHp: damagedTarget.currentHp,
+    tempHp: damagedTarget.tempHp,
+    isDowned: damagedTarget.isDowned,
+    isDead: damagedTarget.isDead,
+    deathSaves: damagedTarget.deathSaves,
+    updatedAt: Date.now(),
+  };
+
+  if (target.concentration?.active && damageTotal > 0) {
+    const concentrationDc = Math.max(10, Math.ceil(damageTotal / 2));
+    const conRoll = rollDie(20) + getSaveBonus(target, "con");
+    if (conRoll < concentrationDc) {
+      targetPatch.concentration = { active: false };
+      targetPatch.conditions = target.conditions.filter(
+        (condition) => condition !== target.concentration?.effectCondition,
+      );
+      nextTarget = {
+        ...nextTarget,
+        concentration: { active: false },
+        conditions: targetPatch.conditions,
+      };
+    }
+  }
+
+  await ctx.db.patch(target._id, targetPatch);
+  return nextTarget;
+}
+
+function getOpportunityAttackProfile(attacker) {
+  return (attacker.attackProfiles || []).find((profile) => Number(profile.rangeFeet || 0) <= FEET_PER_CELL) || null;
+}
+
+function getOpportunityAttackers(actor, fromCell, toCell, combatants) {
+  return (combatants || []).filter((combatant) => {
     if (
-      !Number.isFinite(destinationXFeet) ||
-      !Number.isFinite(destinationYFeet) ||
-      destinationXFeet < 0 ||
-      destinationYFeet < 0
+      !combatant ||
+      combatant._id === actor._id ||
+      combatant.side === actor.side ||
+      combatant.isDead ||
+      combatant.currentHp <= 0 ||
+      !combatant.reactionAvailable
     ) {
-      throw new Error("A valid destination coordinate is required for movement.");
+      return false;
     }
-    const actorPosition = getCombatantPosition(actor);
-    const movementDistance = Math.max(
-      Math.abs(destinationXFeet - actorPosition.xFeet),
-      Math.abs(destinationYFeet - actorPosition.yFeet),
+    if (!getOpportunityAttackProfile(combatant)) {
+      return false;
+    }
+
+    return (
+      getGridDistanceCells(getCombatantCell(combatant), fromCell) <= 1 &&
+      getGridDistanceCells(getCombatantCell(combatant), toCell) > 1
     );
-    if (movementDistance > actor.speed) {
-      throw new Error("Movement exceeds available speed.");
-    }
-    if (isOccupiedPosition(combatants, destinationXFeet, destinationYFeet, actor._id)) {
-      throw new Error("That grid space is already occupied.");
-    }
-    await ctx.db.patch(actor._id, {
-      positionFeet: destinationXFeet,
-      positionXFeet: destinationXFeet,
-      positionYFeet: destinationYFeet,
-      updatedAt: Date.now(),
-    });
+  });
+}
+
+async function resolveOpportunityAttack(ctx, { encounter, attacker, target }) {
+  const profile = getOpportunityAttackProfile(attacker);
+  if (!profile) {
+    return target;
+  }
+
+  const roll = resolveAttackRoll({
+    attacker,
+    target,
+    profile,
+    disadvantage: isDodging(target),
+  });
+  const attackerPatch = {
+    reactionAvailable: false,
+    updatedAt: Date.now(),
+  };
+  await ctx.db.patch(attacker._id, attackerPatch);
+
+  if (!roll.hit) {
     await writeEvent(
       ctx,
       encounter._id,
       encounter.round,
-      "move",
-      `${actor.displayName || actor.name} moves to (${destinationXFeet / 5}, ${destinationYFeet / 5}).`,
+      "opportunity-attack",
+      `${attacker.displayName || attacker.name} lashes out as ${target.displayName || target.name} breaks away, but misses.`,
       {
-        from: actorPosition,
-        to: { xFeet: destinationXFeet, yFeet: destinationYFeet },
+        attackRoll: roll.attackRoll,
+        firstRoll: roll.firstRoll,
+        secondRoll: roll.secondRoll,
+        attackBonus: profile.attackBonus,
+        totalAttack: roll.totalAttack,
+        targetAc: roll.targetAc,
+        hit: false,
+        targetId: target._id,
       },
-      actor._id,
+      attacker._id,
     );
+    return {
+      ...target,
+    };
+  }
+
+  const damage = rollDice(profile.damageFormula, { critical: roll.critical });
+  const nextTarget = await patchDamagedTarget(ctx, target, damage.total);
+  await writeEvent(
+    ctx,
+    encounter._id,
+    encounter.round,
+    "opportunity-attack",
+    `${attacker.displayName || attacker.name} catches ${target.displayName || target.name} with an opportunity attack for ${damage.total} ${profile.damageType} damage.`,
+    {
+      attackRoll: roll.attackRoll,
+      firstRoll: roll.firstRoll,
+      secondRoll: roll.secondRoll,
+      attackBonus: profile.attackBonus,
+      totalAttack: roll.totalAttack,
+      targetAc: roll.targetAc,
+      hit: true,
+      damage,
+      targetId: target._id,
+      targetHp: nextTarget.currentHp,
+    },
+    attacker._id,
+  );
+  return nextTarget;
+}
+
+function parseDestinationCell(action) {
+  if (Number.isFinite(action.destinationCellX) && Number.isFinite(action.destinationCellY)) {
+    return {
+      x: Number(action.destinationCellX),
+      y: Number(action.destinationCellY),
+    };
+  }
+
+  if (Number.isFinite(action.destinationXFeet) && Number.isFinite(action.destinationYFeet)) {
+    return {
+      x: Math.round(Number(action.destinationXFeet) / FEET_PER_CELL),
+      y: Math.round(Number(action.destinationYFeet) / FEET_PER_CELL),
+    };
+  }
+
+  return null;
+}
+
+async function resolveMoveAction(ctx, { encounter, actor, combatants, action, mapInstance }) {
+  const destinationCell = parseDestinationCell(action);
+  if (!destinationCell) {
+    throw new Error("A valid destination cell is required for movement.");
+  }
+
+  const actorCell = getCombatantCell(actor);
+  if (actorCell.x === destinationCell.x && actorCell.y === destinationCell.y) {
     return true;
+  }
+
+  const path = findCombatPath({
+    mapInstance,
+    combatants,
+    start: actorCell,
+    goal: destinationCell,
+    ignoreCombatantId: actor._id,
+  });
+  if (!path) {
+    throw new Error("No legal path reaches that destination.");
+  }
+
+  const movementRemainingFeet = getMovementRemainingFeet(actor);
+  if (movementRemainingFeet <= 0) {
+    throw new Error("No movement remains this turn.");
+  }
+
+  const trimmed = trimPathToMovement(path, movementRemainingFeet);
+  if (trimmed.feetUsed <= 0 || !trimmed.destination) {
+    throw new Error("No movement remains this turn.");
+  }
+
+  const workingCombatants = buildCombatantMap(combatants);
+  let actorState = clone(actor);
+  let currentCell = actorCell;
+  let stepsMoved = 0;
+
+  for (const nextCell of trimmed.travelledPath.slice(1)) {
+    if (!isDisengaging(actorState)) {
+      const attackers = getOpportunityAttackers(
+        actorState,
+        currentCell,
+        nextCell,
+        [...workingCombatants.values()],
+      );
+      for (const attacker of attackers) {
+        const nextTarget = await resolveOpportunityAttack(ctx, {
+          encounter,
+          attacker,
+          target: actorState,
+        });
+        actorState = {
+          ...actorState,
+          ...nextTarget,
+        };
+        workingCombatants.set(actorState._id, actorState);
+        workingCombatants.set(attacker._id, {
+          ...attacker,
+          reactionAvailable: false,
+        });
+        if (actorState.isDead || actorState.currentHp <= 0) {
+          break;
+        }
+      }
+      if (actorState.isDead || actorState.currentHp <= 0) {
+        break;
+      }
+    }
+
+    currentCell = nextCell;
+    stepsMoved += 1;
+  }
+
+  const feetUsed = stepsMoved * FEET_PER_CELL;
+  const actorPatch = {
+    ...syncCombatantPositionFields(currentCell.x, currentCell.y),
+    ...consumeMovement(actorState, feetUsed),
+    currentHp: actorState.currentHp,
+    tempHp: actorState.tempHp,
+    isDowned: actorState.isDowned,
+    isDead: actorState.isDead,
+    deathSaves: actorState.deathSaves,
+    concentration: actorState.concentration,
+    conditions: actorState.conditions,
+    updatedAt: Date.now(),
+  };
+  await ctx.db.patch(actor._id, actorPatch);
+
+  await writeEvent(
+    ctx,
+    encounter._id,
+    encounter.round,
+    "move",
+    !trimmed.reachedGoal
+      ? `${actor.displayName || actor.name} pushes as far as possible and stops at (${currentCell.x}, ${currentCell.y}).`
+      : `${actor.displayName || actor.name} moves to (${currentCell.x}, ${currentCell.y}).`,
+    {
+      from: actorCell,
+      to: currentCell,
+      requestedDestination: destinationCell,
+      feetUsed,
+      movementRemainingFeet: Math.max(0, movementRemainingFeet - feetUsed),
+    },
+    actor._id,
+  );
+  await finalizeEncounterIfResolved(ctx, encounter._id);
+  return true;
+}
+
+async function resolveDashAction(ctx, { encounter, actor, activationType }) {
+  const activationPatch = consumeActivation(actor, activationType);
+  const nextMovementRemainingFeet = getMovementRemainingFeet(actor) + actor.speed;
+  await ctx.db.patch(actor._id, {
+    ...activationPatch,
+    movementRemainingFeet: nextMovementRemainingFeet,
+    updatedAt: Date.now(),
+  });
+  await writeEvent(
+    ctx,
+    encounter._id,
+    encounter.round,
+    "dash",
+    `${actor.displayName || actor.name} dashes, gaining ${actor.speed} extra feet of movement.`,
+    {
+      activationType,
+      movementRemainingFeet: nextMovementRemainingFeet,
+    },
+    actor._id,
+  );
+  return true;
+}
+
+async function resolveDisengageAction(ctx, { encounter, actor, activationType }) {
+  const activationPatch = consumeActivation(actor, activationType);
+  const disengagePatch = markDisengaging(actor);
+  await ctx.db.patch(actor._id, {
+    ...activationPatch,
+    ...disengagePatch,
+    updatedAt: Date.now(),
+  });
+  await writeEvent(
+    ctx,
+    encounter._id,
+    encounter.round,
+    "disengage",
+    `${actor.displayName || actor.name} disengages and can withdraw without provoking opportunity attacks this turn.`,
+    {
+      activationType,
+    },
+    actor._id,
+  );
+  return true;
+}
+
+async function resolveDodgeAction(ctx, { encounter, actor }) {
+  const activationPatch = consumeActivation(actor, "action");
+  const dodgePatch = markDodging(actor);
+  await ctx.db.patch(actor._id, {
+    ...activationPatch,
+    ...dodgePatch,
+    updatedAt: Date.now(),
+  });
+  await writeEvent(
+    ctx,
+    encounter._id,
+    encounter.round,
+    "dodge",
+    `${actor.displayName || actor.name} braces defensively and takes the Dodge action.`,
+    {},
+    actor._id,
+  );
+  return true;
+}
+
+export async function applyPlayerAction(ctx, encounter, actor, combatants, action) {
+  const combatantMap = buildCombatantMap(combatants);
+  const mapInstance = await getSceneMapInstance(ctx, encounter.sceneId);
+
+  if (action.type === "move") {
+    return resolveMoveAction(ctx, {
+      encounter,
+      actor,
+      combatants,
+      action,
+      mapInstance,
+    });
+  }
+
+  if (action.type === "dash") {
+    return resolveDashAction(ctx, {
+      encounter,
+      actor,
+      activationType: action.activationType || "action",
+    });
+  }
+
+  if (action.type === "disengage") {
+    return resolveDisengageAction(ctx, {
+      encounter,
+      actor,
+      activationType: action.activationType || "action",
+    });
+  }
+
+  if (action.type === "dodge") {
+    return resolveDodgeAction(ctx, {
+      encounter,
+      actor,
+    });
   }
 
   if (action.type === "endTurn") {
@@ -94,75 +495,69 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
     return true;
   }
 
+  const profile = getResolvedProfile(actor, action);
   if (!profile) {
     throw new Error("The selected action is not available to this combatant.");
   }
-
-  const target = action.targetCombatantId ? combatantMap.get(action.targetCombatantId) : null;
-  if (profile.targetSide === "enemy" && !target) {
-    throw new Error("An enemy target is required.");
-  }
-  if (profile.targetSide === "ally" && !target) {
-    throw new Error("An ally target is required.");
-  }
-  if (profile.targetSide === "self") {
-    if (action.targetCombatantId && action.targetCombatantId !== actor._id) {
-      throw new Error("Self-targeting actions cannot select a different target.");
-    }
+  if (profile.resolutionMode === "utility") {
+    throw new Error("Use the dedicated movement actions for that feature.");
   }
 
-  const resolvedTarget = profile.targetSide === "self" ? actor : target;
-  if (!resolvedTarget) {
-    throw new Error("Target resolution failed.");
-  }
+  const target = getResolvedTarget({
+    actor,
+    action,
+    profile,
+    combatantMap,
+  });
+  assertTargetRequirements({ actor, target, action, profile });
 
+  const resolvedTarget = target || actor;
   const distance = getGridDistanceFeet(resolvedTarget, actor);
   if (profile.rangeFeet && distance > profile.rangeFeet) {
     throw new Error("The target is out of range.");
   }
+  if (
+    resolvedTarget._id !== actor._id &&
+    mapInstance &&
+    !hasLineOfSight(mapInstance, actor, resolvedTarget)
+  ) {
+    throw new Error("There is no clear line of sight to that target.");
+  }
+
+  const activationType =
+    action.type === "attack" ? getActivationType(profile, "action") : getActivationType(profile, "action");
+  const activationPatch = consumeActivation(actor, activationType);
 
   if (action.type === "attack" || profile.resolutionMode === "attack") {
-    const attackRoll = rollDie(20);
-    const totalAttack = attackRoll + profile.attackBonus;
-    const targetAc = getActiveArmorClass(resolvedTarget);
-    const hit = attackRoll === 20 || totalAttack >= targetAc;
-    let summary = `${actor.displayName || actor.name} attacks ${resolvedTarget.displayName || resolvedTarget.name}.`;
+    const roll = resolveAttackRoll({
+      attacker: actor,
+      target: resolvedTarget,
+      profile,
+      disadvantage: isDodging(resolvedTarget),
+    });
     const payload = {
-      attackRoll,
+      attackRoll: roll.attackRoll,
+      firstRoll: roll.firstRoll,
+      secondRoll: roll.secondRoll,
       attackBonus: profile.attackBonus,
-      totalAttack,
-      targetAc,
-      hit,
+      totalAttack: roll.totalAttack,
+      targetAc: roll.targetAc,
+      hit: roll.hit,
     };
 
-    if (hit) {
-      const damage = rollDice(profile.damageFormula, { critical: attackRoll === 20 });
-      const damagedTarget = applyDamageToCombatant(resolvedTarget, damage.total);
-      await ctx.db.patch(resolvedTarget._id, {
-        currentHp: damagedTarget.currentHp,
-        tempHp: damagedTarget.tempHp,
-        isDowned: damagedTarget.isDowned,
-        isDead: damagedTarget.isDead,
-        deathSaves: damagedTarget.deathSaves,
-        updatedAt: Date.now(),
-      });
-      if (resolvedTarget.concentration?.active && damage.total > 0) {
-        const concentrationDc = Math.max(10, Math.ceil(damage.total / 2));
-        const conRoll = rollDie(20) + getSaveBonus(resolvedTarget, "con");
-        if (conRoll < concentrationDc) {
-          await ctx.db.patch(resolvedTarget._id, {
-            concentration: { active: false },
-            conditions: resolvedTarget.conditions.filter(
-              (condition) => condition !== "shield-of-faith",
-            ),
-            updatedAt: Date.now(),
-          });
-        }
-      }
+    await ctx.db.patch(actor._id, {
+      ...activationPatch,
+      updatedAt: Date.now(),
+    });
+
+    let summary = `${actor.displayName || actor.name} attacks ${resolvedTarget.displayName || resolvedTarget.name}.`;
+    if (roll.hit) {
+      const damage = rollDice(profile.damageFormula, { critical: roll.critical });
+      const nextTarget = await patchDamagedTarget(ctx, resolvedTarget, damage.total);
       summary = `${actor.displayName || actor.name} hits ${resolvedTarget.displayName || resolvedTarget.name} for ${damage.total} ${profile.damageType} damage.`;
       payload.damage = damage;
       payload.targetId = resolvedTarget._id;
-      payload.targetHp = damagedTarget.currentHp;
+      payload.targetHp = nextTarget.currentHp;
     } else {
       summary = `${actor.displayName || actor.name} misses ${resolvedTarget.displayName || resolvedTarget.name}.`;
       payload.targetId = resolvedTarget._id;
@@ -174,16 +569,10 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
   }
 
   if (profile.resolutionMode === "healSelf" || profile.resolutionMode === "heal") {
-    let nextResources = clone(actor.resources);
-    if (profile.resourceKey) {
-      nextResources = consumeResource(nextResources, profile.resourceKey);
-    }
-    if (profile.slotLevel) {
-      nextResources = consumeSpellSlot(nextResources, profile.slotLevel);
-    }
-
+    const nextResources = consumeProfileResources(profile, actor.resources);
     const healing = rollDice(profile.healFormula);
     const healedTarget = healCombatant(resolvedTarget, healing.total);
+
     await ctx.db.patch(resolvedTarget._id, {
       currentHp: healedTarget.currentHp,
       isDowned: healedTarget.isDowned,
@@ -192,6 +581,7 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
       updatedAt: Date.now(),
     });
     await ctx.db.patch(actor._id, {
+      ...activationPatch,
       resources: nextResources,
       updatedAt: Date.now(),
     });
@@ -211,30 +601,16 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
   }
 
   if (profile.resolutionMode === "saveDamage") {
+    const nextResources = consumeProfileResources(profile, actor.resources);
     const targetSave = rollDie(20) + getSaveBonus(resolvedTarget, profile.saveAbility || "dex");
     const success = targetSave >= (profile.saveDc || 10);
     const damage = rollDice(profile.damageFormula, { critical: false });
     const appliedDamage =
       success && profile.halfOnSave ? Math.floor(damage.total / 2) : success ? 0 : damage.total;
-    const damagedTarget = applyDamageToCombatant(resolvedTarget, appliedDamage);
+    const nextTarget = await patchDamagedTarget(ctx, resolvedTarget, appliedDamage);
 
-    let nextResources = clone(actor.resources);
-    if (profile.resourceKey) {
-      nextResources = consumeResource(nextResources, profile.resourceKey);
-    }
-    if (profile.slotLevel) {
-      nextResources = consumeSpellSlot(nextResources, profile.slotLevel);
-    }
-
-    await ctx.db.patch(resolvedTarget._id, {
-      currentHp: damagedTarget.currentHp,
-      tempHp: damagedTarget.tempHp,
-      isDowned: damagedTarget.isDowned,
-      isDead: damagedTarget.isDead,
-      deathSaves: damagedTarget.deathSaves,
-      updatedAt: Date.now(),
-    });
     await ctx.db.patch(actor._id, {
+      ...activationPatch,
       resources: nextResources,
       updatedAt: Date.now(),
     });
@@ -245,7 +621,7 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
       "spell",
       success
         ? `${resolvedTarget.displayName || resolvedTarget.name} resists ${profile.name}.`
-        : `${profile.name} burns ${resolvedTarget.displayName || resolvedTarget.name} for ${appliedDamage} damage.`,
+        : `${profile.name} strikes ${resolvedTarget.displayName || resolvedTarget.name} for ${appliedDamage} damage.`,
       {
         targetId: resolvedTarget._id,
         saveRoll: targetSave,
@@ -253,6 +629,7 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
         success,
         damage,
         appliedDamage,
+        targetHp: nextTarget.currentHp,
       },
       actor._id,
     );
@@ -261,13 +638,20 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
   }
 
   if (profile.resolutionMode === "buff" && profile.buffCondition === "shield-of-faith") {
-    let nextResources = clone(actor.resources);
-    if (profile.resourceKey) {
-      nextResources = consumeResource(nextResources, profile.resourceKey);
+    const nextResources = consumeProfileResources(profile, actor.resources);
+    const priorConcentration = actor.concentration?.active ? actor.concentration : null;
+    if (priorConcentration?.targetId && priorConcentration.effectCondition) {
+      const priorTarget = combatantMap.get(priorConcentration.targetId);
+      if (priorTarget) {
+        await ctx.db.patch(priorTarget._id, {
+          conditions: (priorTarget.conditions || []).filter(
+            (condition) => condition !== priorConcentration.effectCondition,
+          ),
+          updatedAt: Date.now(),
+        });
+      }
     }
-    if (profile.slotLevel) {
-      nextResources = consumeSpellSlot(nextResources, profile.slotLevel);
-    }
+
     const nextConcentration = {
       active: true,
       spellKey: profile.key,
@@ -275,9 +659,12 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
       sourceId: actor._id,
       effectCondition: "shield-of-faith",
     };
-    const nextTargetConditions = Array.from(new Set([...resolvedTarget.conditions, "shield-of-faith"]));
+    const nextTargetConditions = Array.from(
+      new Set([...(resolvedTarget.conditions || []), "shield-of-faith"]),
+    );
 
     await ctx.db.patch(actor._id, {
+      ...activationPatch,
       resources: nextResources,
       concentration: nextConcentration,
       updatedAt: Date.now(),
@@ -298,6 +685,29 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
       actor._id,
     );
     await finalizeEncounterIfResolved(ctx, encounter._id);
+    return true;
+  }
+
+  if (profile.resolutionMode === "grantAction") {
+    const nextResources = consumeProfileResources(profile, actor.resources);
+    const surgePatch = grantActionSurge(actor);
+    await ctx.db.patch(actor._id, {
+      ...activationPatch,
+      ...surgePatch,
+      resources: nextResources,
+      updatedAt: Date.now(),
+    });
+    await writeEvent(
+      ctx,
+      encounter._id,
+      encounter.round,
+      "feature",
+      `${actor.displayName || actor.name} drives forward with Action Surge.`,
+      {
+        actionAvailable: surgePatch.actionAvailable ?? actor.actionAvailable,
+      },
+      actor._id,
+    );
     return true;
   }
 

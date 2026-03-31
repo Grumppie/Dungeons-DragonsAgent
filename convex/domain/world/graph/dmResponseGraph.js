@@ -349,6 +349,8 @@ export function buildSystemPrompt({
     "Narration is downstream from state. Never invent combat resolution or rewrite the encounter state.",
     "Do not decide hit rolls, damage, saves, HP changes, movement legality, initiative, or encounter completion.",
     "When combat is active, mechanics stay in the tactical controls and encounter state.",
+    "When combat is active, never approve or narrate off-sheet spells, powers, or movement tricks. If the player names an action that is not on the current sheet, refuse it plainly.",
+    "If the player names an on-sheet combat action, direct them to the combat controls instead of narrating the mechanics.",
     "Keep replies to 2-4 short sentences.",
     "Do not monologue. Prefer one crisp description and one grounded response.",
     "Never mention the engine, system updates, internal processing, or waiting for the game to update.",
