@@ -135,6 +135,14 @@ export function useSessionRuntime() {
       setSelectedCombatTarget("");
       return;
     }
+    if (selectedCombatTarget) {
+      const selectedStillValid = combat.combatants.some(
+        (combatant) => combatant._id === selectedCombatTarget && !combatant.isDead,
+      );
+      if (selectedStillValid) {
+        return;
+      }
+    }
     const targetingReference = controlledCombatant || currentCombatant;
     if (!targetingReference) {
       return;

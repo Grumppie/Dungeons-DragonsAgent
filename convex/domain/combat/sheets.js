@@ -25,9 +25,9 @@ export const PLAYER_SHEETS = {
     speed: 25,
     attackProfiles: [{ key: "mace", name: "Mace", actionType: "attack", activationType: "action", attackBonus: 5, damageFormula: "1d6+3", damageType: "bludgeoning", rangeFeet: 5, targetSide: "enemy" }],
     spellProfiles: [
-      { key: "sacred-flame", name: "Sacred Flame", actionType: "castSpell", activationType: "action", resolutionMode: "saveDamage", saveAbility: "dex", saveDc: 13, damageFormula: "1d8+3", damageType: "radiant", rangeFeet: 60, targetSide: "enemy" },
+      { key: "sacred-flame", name: "Sacred Flame", actionType: "castSpell", activationType: "action", resolutionMode: "saveDamage", saveAbility: "dex", saveDc: 13, damageFormula: "1d8", damageType: "radiant", rangeFeet: 60, targetSide: "enemy" },
       { key: "healing-word", name: "Healing Word", actionType: "castSpell", activationType: "bonus", resolutionMode: "heal", healFormula: "1d4+3", slotLevel: 1, rangeFeet: 60, targetSide: "ally" },
-      { key: "shield-of-faith", name: "Shield Of Faith", actionType: "castSpell", activationType: "bonus", resolutionMode: "buff", slotLevel: 1, concentration: true, buffCondition: "shield-of-faith", targetSide: "ally" },
+      { key: "shield-of-faith", name: "Shield Of Faith", actionType: "castSpell", activationType: "bonus", resolutionMode: "buff", slotLevel: 1, concentration: true, buffCondition: "shield-of-faith", rangeFeet: 60, targetSide: "ally" },
     ],
     resources: { secondWind: { usesRemaining: 0, maxUses: 0 }, actionSurge: { usesRemaining: 0, maxUses: 0 }, spellSlots: { 1: 4, 2: 2 }, sorceryPoints: 0 },
     savingThrows: { str: 3, dex: 0, con: 3, int: 0, wis: 4, cha: 2 },
@@ -56,7 +56,7 @@ export const PLAYER_SHEETS = {
     speed: 30,
     attackProfiles: [{ key: "dagger", name: "Dagger", actionType: "attack", activationType: "action", attackBonus: 4, damageFormula: "1d4+2", damageType: "piercing", rangeFeet: 5, targetSide: "enemy" }],
     spellProfiles: [
-      { key: "fire-bolt", name: "Fire Bolt", actionType: "castSpell", activationType: "action", resolutionMode: "attack", attackBonus: 5, damageFormula: "1d10+3", damageType: "fire", rangeFeet: 120, targetSide: "enemy" },
+      { key: "fire-bolt", name: "Fire Bolt", actionType: "castSpell", activationType: "action", resolutionMode: "attack", attackBonus: 5, damageFormula: "1d10", damageType: "fire", rangeFeet: 120, targetSide: "enemy" },
       { key: "burning-hands", name: "Burning Hands", actionType: "castSpell", activationType: "action", resolutionMode: "saveDamage", saveAbility: "dex", saveDc: 13, damageFormula: "3d6", damageType: "fire", slotLevel: 1, rangeFeet: 15, halfOnSave: true, targetSide: "enemy" },
     ],
     resources: { secondWind: { usesRemaining: 0, maxUses: 0 }, actionSurge: { usesRemaining: 0, maxUses: 0 }, spellSlots: { 1: 4, 2: 2 }, sorceryPoints: 3 },

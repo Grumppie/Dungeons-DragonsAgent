@@ -63,7 +63,7 @@ export function SceneGrid({
                   interactable: cell.interactable,
                   terrain: cell.templateCell,
                 });
-                if (cell.combatant?.side === "enemy" && onSelectTarget) {
+                if (cell.combatant && onSelectTarget) {
                   onSelectTarget(cell.combatant._id);
                 }
                 if (

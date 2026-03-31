@@ -4,6 +4,7 @@ import {
   COMBAT_ACTIVATION_LABELS,
   getCombatantMovementRemaining,
   getProfileActivationType,
+  resolveProfileTargetCombatantId,
   getSpecialCombatActions,
   isControlledCombatTurn,
   shouldRenderProfileInTray,
@@ -107,13 +108,15 @@ export function ActionTray({
 
   async function requestProfilePreview(entry) {
     setPendingAction(entry);
+    const targetCombatantId = resolveProfileTargetCombatantId(
+      controlledCombatant,
+      target,
+      entry.profile,
+    );
     const preview = await onIssueCombatPreview({
       type: entry.actionType,
       profileKey: entry.profile.key,
-      targetCombatantId:
-        entry.profile.targetSide === "self" || entry.profile.targetSide === "ally"
-          ? controlledCombatant._id
-          : selectedCombatTarget,
+      targetCombatantId: targetCombatantId || undefined,
     });
     setServerPreview(preview);
   }
@@ -145,14 +148,15 @@ export function ActionTray({
     return (
       <div className="runtime-action-list">
         {items.map((entry) => {
-          const requiresTarget =
-            entry.source === "profile" &&
-            entry.profile.targetSide !== "self" &&
-            entry.profile.targetSide !== "ally";
+          const targetCombatantId =
+            entry.source === "profile"
+              ? resolveProfileTargetCombatantId(controlledCombatant, target, entry.profile)
+              : "";
+          const requiresTarget = entry.source === "profile" && entry.profile.targetSide !== "self";
           const disabled =
             !isMyTurn ||
             getActivationState(controlledCombatant, entry.activationType) !== "ready" ||
-            (requiresTarget && !selectedCombatTarget) ||
+            (requiresTarget && !targetCombatantId) ||
             busy.startsWith("combat:");
 
           return (

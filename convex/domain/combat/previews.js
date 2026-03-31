@@ -7,18 +7,11 @@ import {
   trimPathToMovement,
 } from "./board";
 import { inferAreaTemplate } from "./dice";
-
-function resolveProfile(actor, action) {
-  if (action.type === "attack") {
-    return actor.attackProfiles.find((entry) => entry.key === action.profileKey) || null;
-  }
-
-  if (action.type === "castSpell") {
-    return actor.spellProfiles.find((entry) => entry.key === action.profileKey) || null;
-  }
-
-  return null;
-}
+import {
+  assertTargetMatchesProfile,
+  resolveCombatActionTarget,
+  resolveCombatProfile,
+} from "./targeting";
 
 export function buildPreviewPayload(encounter, actor, combatants, action, mapInstance) {
   if (action.type === "move") {
@@ -58,7 +51,7 @@ export function buildPreviewPayload(encounter, actor, combatants, action, mapIns
     };
   }
 
-  const profile = resolveProfile(actor, action);
+  const profile = resolveCombatProfile(actor, action);
   if (!profile) {
     throw new Error("The selected action is not available to this combatant.");
   }
@@ -70,15 +63,18 @@ export function buildPreviewPayload(encounter, actor, combatants, action, mapIns
   assertActivationAvailable(actor, activationType);
 
   const combatantMap = new Map(combatants.map((combatant) => [combatant._id, combatant]));
-  const resolvedTarget =
-    profile.targetSide === "self"
-      ? actor
-      : action.targetCombatantId
-        ? combatantMap.get(action.targetCombatantId)
-        : null;
-  if (!resolvedTarget) {
-    throw new Error("A valid target is required.");
-  }
+  const resolvedTarget = resolveCombatActionTarget({
+    actor,
+    action,
+    profile,
+    combatantMap,
+  });
+  assertTargetMatchesProfile({
+    actor,
+    target: resolvedTarget,
+    action,
+    profile,
+  });
   const distance = getGridDistanceFeet(resolvedTarget, actor);
   if (profile.rangeFeet && distance > profile.rangeFeet) {
     throw new Error("The target is out of range.");

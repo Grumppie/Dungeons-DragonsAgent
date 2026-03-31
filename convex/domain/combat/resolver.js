@@ -25,6 +25,11 @@ import { applyDamageToCombatant, healCombatant } from "./formations";
 import { clone, getActiveArmorClass, getLivingBySide, getSaveBonus } from "./helpers";
 import { completeEncounter, writeEvent } from "./encounterState";
 import { getSceneMapInstance } from "../world/mapInstances";
+import {
+  assertTargetMatchesProfile,
+  resolveCombatActionTarget,
+  resolveCombatProfile,
+} from "./targeting";
 
 export async function finalizeEncounterIfResolved(ctx, encounterId) {
   const refreshedCombatants = await ctx.db
@@ -52,44 +57,8 @@ export async function finalizeEncounterIfResolved(ctx, encounterId) {
   return false;
 }
 
-function getResolvedProfile(actor, action) {
-  if (action.type === "attack") {
-    return actor.attackProfiles.find((entry) => entry.key === action.profileKey) || null;
-  }
-
-  if (action.type === "castSpell") {
-    return actor.spellProfiles.find((entry) => entry.key === action.profileKey) || null;
-  }
-
-  return null;
-}
-
 function buildCombatantMap(combatants) {
   return new Map(combatants.map((combatant) => [combatant._id, clone(combatant)]));
-}
-
-function getResolvedTarget({ actor, action, profile, combatantMap }) {
-  if (profile.targetSide === "self") {
-    return actor;
-  }
-
-  if (!action.targetCombatantId) {
-    return null;
-  }
-
-  return combatantMap.get(action.targetCombatantId) || null;
-}
-
-function assertTargetRequirements({ actor, target, action, profile }) {
-  if (profile.targetSide === "enemy" && !target) {
-    throw new Error("An enemy target is required.");
-  }
-  if (profile.targetSide === "ally" && !target) {
-    throw new Error("An ally target is required.");
-  }
-  if (profile.targetSide === "self" && action.targetCombatantId && action.targetCombatantId !== actor._id) {
-    throw new Error("Self-targeting actions cannot select a different target.");
-  }
 }
 
 function consumeProfileResources(profile, resources) {
@@ -495,7 +464,7 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
     return true;
   }
 
-  const profile = getResolvedProfile(actor, action);
+  const profile = resolveCombatProfile(actor, action);
   if (!profile) {
     throw new Error("The selected action is not available to this combatant.");
   }
@@ -503,13 +472,13 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
     throw new Error("Use the dedicated movement actions for that feature.");
   }
 
-  const target = getResolvedTarget({
+  const target = resolveCombatActionTarget({
     actor,
     action,
     profile,
     combatantMap,
   });
-  assertTargetRequirements({ actor, target, action, profile });
+  assertTargetMatchesProfile({ actor, target, action, profile });
 
   const resolvedTarget = target || actor;
   const distance = getGridDistanceFeet(resolvedTarget, actor);

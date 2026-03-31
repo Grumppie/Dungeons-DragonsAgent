@@ -25,10 +25,10 @@ export function SelectionPopover({
   function renderActions() {
     if (combatant) {
       const name = combatant.displayName || combatant.name;
-      const enemy = combatant.side === "enemy";
+      const canTargetCombatant = combat?.encounter?.status === "active";
       return (
         <div className="selection-popover-actions">
-          {enemy ? (
+          {canTargetCombatant ? (
             <button type="button" onClick={() => onSelectTarget(combatant._id)}>
               Set Target
             </button>

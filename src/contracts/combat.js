@@ -15,6 +15,32 @@ export function getCombatantMovementRemaining(combatant) {
     : combatant?.speed || 0;
 }
 
+export function resolveProfileTargetCombatantId(controlledCombatant, selectedCombatTarget, profile) {
+  if (!controlledCombatant || !profile) {
+    return "";
+  }
+
+  if (profile.targetSide === "self") {
+    return controlledCombatant._id;
+  }
+
+  if (profile.targetSide === "ally") {
+    if (!selectedCombatTarget || selectedCombatTarget.side !== controlledCombatant.side) {
+      return controlledCombatant._id;
+    }
+    return selectedCombatTarget._id;
+  }
+
+  if (profile.targetSide === "enemy") {
+    if (!selectedCombatTarget || selectedCombatTarget.side === controlledCombatant.side) {
+      return "";
+    }
+    return selectedCombatTarget._id;
+  }
+
+  return selectedCombatTarget?._id || "";
+}
+
 export function isControlledCombatTurn(combat, controlledCombatant) {
   return Boolean(
     combat?.currentCombatant?._id &&
