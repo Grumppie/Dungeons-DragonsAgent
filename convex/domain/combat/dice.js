@@ -1,4 +1,7 @@
 export function inferAreaTemplate(profile) {
+  if (profile?.areaTemplate?.shape) {
+    return profile.areaTemplate;
+  }
   const normalized = String(profile?.name || profile?.key || "").toLowerCase();
   if (normalized.includes("burning hands")) {
     return { shape: "cone", sizeFeet: 15 };

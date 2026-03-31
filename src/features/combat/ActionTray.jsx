@@ -70,6 +70,7 @@ export function ActionTray({
   onPerformCombatAction,
   onIssueCombatPreview,
   onConfirmCombatPreview,
+  onPreviewChange,
   busy,
   onOpenSheet,
 }) {
@@ -119,11 +120,13 @@ export function ActionTray({
       targetCombatantId: targetCombatantId || undefined,
     });
     setServerPreview(preview);
+    onPreviewChange?.(preview);
   }
 
   async function triggerSpecialAction(entry) {
     setPendingAction(null);
     setServerPreview(null);
+    onPreviewChange?.(null);
     await onPerformCombatAction({
       type: entry.type,
       activationType: entry.activationType,
@@ -137,6 +140,7 @@ export function ActionTray({
     await onConfirmCombatPreview(serverPreview.previewId);
     setPendingAction(null);
     setServerPreview(null);
+    onPreviewChange?.(null);
   }
 
   function renderActionButtons(activationType) {
@@ -244,6 +248,7 @@ export function ActionTray({
         onCancel={() => {
           setPendingAction(null);
           setServerPreview(null);
+          onPreviewChange?.(null);
         }}
         onConfirm={confirmPendingAction}
       />

@@ -100,6 +100,7 @@ export function RuntimeShell({
           sceneContext={sceneRuntime?.sceneContext}
           sceneFacts={sceneFacts}
           sceneProgress={sceneRuntime?.sceneProgress}
+          combatPreview={shellState.combatPreview}
           boardView={shellState.boardView}
           onBoardViewChange={shellState.setBoardView}
           selectedCell={selectedCell}
@@ -187,6 +188,7 @@ export function RuntimeShell({
             onPerformCombatAction={onPerformCombatAction}
             onIssueCombatPreview={onIssueCombatPreview}
             onConfirmCombatPreview={onConfirmCombatPreview}
+            onPreviewChange={shellState.setCombatPreview}
             busy={busy}
             onOpenSheet={() => shellState.setSheetMode("sheet")}
           />

@@ -158,6 +158,7 @@ export function useMapState({
   activeScene,
   mapInstance,
   sceneProgress,
+  combatPreview,
   selectedCell,
   selectedCombatTarget,
   speakerName,
@@ -183,6 +184,7 @@ export function useMapState({
     );
     const transitionUnlocked = Boolean(sceneProgress?.transitionUnlocked);
     const changedCells = new Set(mapInstance?.changedCells || []);
+    const previewCells = new Set(combatPreview?.affectedCellKeys || []);
 
     const cells = Array.from({ length: width * height }, (_, index) => {
       const x = index % width;
@@ -204,6 +206,7 @@ export function useMapState({
       const templateCell = mapCellsByKey.get(key) || fallbackLayout.cells.get(key);
       const isSelected = selectedCell?.x === x && selectedCell?.y === y;
       const isTargeted = combatant?._id && combatant._id === selectedCombatTarget;
+      const isPreviewAffected = previewCells.has(key);
       const isSpeaking =
         combatant &&
         speakerName &&
@@ -228,6 +231,7 @@ export function useMapState({
         templateCell,
         isSelected,
         isTargeted,
+        isPreviewAffected,
         isSpeaking,
         terrainClass,
         marker,
@@ -256,6 +260,7 @@ export function useMapState({
   }, [
     activeScene,
     combat,
+    combatPreview,
     controlledCombatantId,
     currentParticipantId,
     mapInstance,

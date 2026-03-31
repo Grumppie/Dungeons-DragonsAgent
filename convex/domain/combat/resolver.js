@@ -30,6 +30,7 @@ import {
   resolveCombatActionTarget,
   resolveCombatProfile,
 } from "./targeting";
+import { buildSpellGeometry } from "./spellGeometry";
 
 export async function finalizeEncounterIfResolved(ctx, encounterId) {
   const refreshedCombatants = await ctx.db
@@ -571,34 +572,80 @@ export async function applyPlayerAction(ctx, encounter, actor, combatants, actio
 
   if (profile.resolutionMode === "saveDamage") {
     const nextResources = consumeProfileResources(profile, actor.resources);
-    const targetSave = rollDie(20) + getSaveBonus(resolvedTarget, profile.saveAbility || "dex");
-    const success = targetSave >= (profile.saveDc || 10);
+    const geometry = buildSpellGeometry({
+      mapInstance,
+      combatants,
+      actor,
+      profile,
+      action,
+      target: resolvedTarget,
+    });
+    const targetIds = geometry.affectedCombatantIds.length
+      ? geometry.affectedCombatantIds
+      : resolvedTarget?._id
+        ? [resolvedTarget._id]
+        : [];
     const damage = rollDice(profile.damageFormula, { critical: false });
-    const appliedDamage =
-      success && profile.halfOnSave ? Math.floor(damage.total / 2) : success ? 0 : damage.total;
-    const nextTarget = await patchDamagedTarget(ctx, resolvedTarget, appliedDamage);
+    const targetResults = [];
+
+    for (const targetId of targetIds) {
+      const targetCombatant = combatantMap.get(targetId);
+      if (!targetCombatant || targetCombatant.isDead) {
+        continue;
+      }
+      const targetSave = rollDie(20) + getSaveBonus(targetCombatant, profile.saveAbility || "dex");
+      const success = targetSave >= (profile.saveDc || 10);
+      const appliedDamage =
+        success && profile.halfOnSave ? Math.floor(damage.total / 2) : success ? 0 : damage.total;
+      const nextTarget = await patchDamagedTarget(ctx, targetCombatant, appliedDamage);
+      targetResults.push({
+        targetId,
+        name: targetCombatant.displayName || targetCombatant.name,
+        saveRoll: targetSave,
+        success,
+        appliedDamage,
+        targetHp: nextTarget.currentHp,
+      });
+      combatantMap.set(targetId, {
+        ...targetCombatant,
+        ...nextTarget,
+      });
+    }
 
     await ctx.db.patch(actor._id, {
       ...activationPatch,
       resources: nextResources,
       updatedAt: Date.now(),
     });
+
+    let summary = `${profile.name} flares out from ${actor.displayName || actor.name}.`;
+    if (targetResults.length === 1) {
+      const result = targetResults[0];
+      summary = result.success
+        ? `${result.name} resists ${profile.name}.`
+        : `${profile.name} strikes ${result.name} for ${result.appliedDamage} damage.`;
+    } else if (targetResults.length > 1) {
+      summary = `${profile.name} sweeps through ${targetResults.map((entry) => entry.name).join(", ")}.`;
+    } else if (geometry.affectedCellKeys.length) {
+      summary = `${profile.name} washes across the highlighted area but catches no one.`;
+    }
+
     await writeEvent(
       ctx,
       encounter._id,
       encounter.round,
       "spell",
-      success
-        ? `${resolvedTarget.displayName || resolvedTarget.name} resists ${profile.name}.`
-        : `${profile.name} strikes ${resolvedTarget.displayName || resolvedTarget.name} for ${appliedDamage} damage.`,
+      summary,
       {
-        targetId: resolvedTarget._id,
-        saveRoll: targetSave,
+        targetId: targetResults[0]?.targetId || resolvedTarget._id,
+        saveRoll: targetResults[0]?.saveRoll,
         saveDc: profile.saveDc,
-        success,
+        success: targetResults[0]?.success,
         damage,
-        appliedDamage,
-        targetHp: nextTarget.currentHp,
+        appliedDamage: targetResults[0]?.appliedDamage || 0,
+        targetHp: targetResults[0]?.targetHp,
+        affectedCellKeys: geometry.affectedCellKeys,
+        targetResults,
       },
       actor._id,
     );

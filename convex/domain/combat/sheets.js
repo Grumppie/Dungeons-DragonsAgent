@@ -57,7 +57,7 @@ export const PLAYER_SHEETS = {
     attackProfiles: [{ key: "dagger", name: "Dagger", actionType: "attack", activationType: "action", attackBonus: 4, damageFormula: "1d4+2", damageType: "piercing", rangeFeet: 5, targetSide: "enemy" }],
     spellProfiles: [
       { key: "fire-bolt", name: "Fire Bolt", actionType: "castSpell", activationType: "action", resolutionMode: "attack", attackBonus: 5, damageFormula: "1d10", damageType: "fire", rangeFeet: 120, targetSide: "enemy" },
-      { key: "burning-hands", name: "Burning Hands", actionType: "castSpell", activationType: "action", resolutionMode: "saveDamage", saveAbility: "dex", saveDc: 13, damageFormula: "3d6", damageType: "fire", slotLevel: 1, rangeFeet: 15, halfOnSave: true, targetSide: "enemy" },
+      { key: "burning-hands", name: "Burning Hands", actionType: "castSpell", activationType: "action", resolutionMode: "saveDamage", saveAbility: "dex", saveDc: 13, damageFormula: "3d6", damageType: "fire", slotLevel: 1, rangeFeet: 15, halfOnSave: true, targetSide: "enemy", areaTemplate: { shape: "cone", sizeFeet: 15 } },
     ],
     resources: { secondWind: { usesRemaining: 0, maxUses: 0 }, actionSurge: { usesRemaining: 0, maxUses: 0 }, spellSlots: { 1: 4, 2: 2 }, sorceryPoints: 3 },
     savingThrows: { str: 0, dex: 2, con: 1, int: 1, wis: 1, cha: 5 },

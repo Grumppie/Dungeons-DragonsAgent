@@ -12,6 +12,7 @@ export function SceneGrid({
   activeScene,
   mapInstance,
   sceneProgress,
+  combatPreview,
   selectedCell,
   onSelectCell,
   onMovePlayerToken,
@@ -28,6 +29,7 @@ export function SceneGrid({
     activeScene,
     mapInstance,
     sceneProgress,
+    combatPreview,
     selectedCell,
     selectedCombatTarget,
     speakerName,
@@ -55,7 +57,7 @@ export function SceneGrid({
             <button
               key={cell.key}
               type="button"
-              className={`runtime-map-cell terrain-${cell.terrainClass} ${cell.templateCell?.blocked ? "blocked" : ""} ${cell.boundaryCell ? "boundary" : ""} ${cell.objectiveLead ? "objective-lead" : ""} ${cell.isChanged ? "changed" : ""} ${cell.isSelected ? "selected" : ""} ${cell.isTargeted ? "targeted" : ""} ${cell.isTransitionAnchor ? (cell.transitionUnlocked ? "transition-open" : "transition-locked") : ""}`}
+              className={`runtime-map-cell terrain-${cell.terrainClass} ${cell.templateCell?.blocked ? "blocked" : ""} ${cell.boundaryCell ? "boundary" : ""} ${cell.objectiveLead ? "objective-lead" : ""} ${cell.isChanged ? "changed" : ""} ${cell.isSelected ? "selected" : ""} ${cell.isTargeted ? "targeted" : ""} ${cell.isPreviewAffected ? "preview-affected" : ""} ${cell.isTransitionAnchor ? (cell.transitionUnlocked ? "transition-open" : "transition-locked") : ""}`}
               onClick={() => {
                 onSelectCell({
                   x: cell.x,

@@ -45,3 +45,19 @@ export function assertTargetMatchesProfile({ actor, target, action, profile }) {
     throw new Error("This action must target an ally.");
   }
 }
+
+export function isTargetValidForProfile(actor, target, profile) {
+  if (!actor || !target || !profile) {
+    return false;
+  }
+  if (profile.targetSide === "self") {
+    return target._id === actor._id;
+  }
+  if (profile.targetSide === "enemy") {
+    return target.side !== actor.side;
+  }
+  if (profile.targetSide === "ally") {
+    return target.side === actor.side;
+  }
+  return true;
+}

@@ -7,6 +7,7 @@ import {
   trimPathToMovement,
 } from "./board";
 import { inferAreaTemplate } from "./dice";
+import { buildSpellGeometry } from "./spellGeometry";
 import {
   assertTargetMatchesProfile,
   resolveCombatActionTarget,
@@ -82,6 +83,14 @@ export function buildPreviewPayload(encounter, actor, combatants, action, mapIns
   if (resolvedTarget._id !== actor._id && mapInstance && !hasLineOfSight(mapInstance, actor, resolvedTarget)) {
     throw new Error("There is no clear line of sight to that target.");
   }
+  const geometry = buildSpellGeometry({
+    mapInstance,
+    combatants,
+    actor,
+    profile,
+    action,
+    target: resolvedTarget,
+  });
 
   return {
     legal: true,
@@ -92,12 +101,18 @@ export function buildPreviewPayload(encounter, actor, combatants, action, mapIns
     activationType,
     resolutionMode: profile.resolutionMode || profile.actionType,
     rangeFeet: profile.rangeFeet || 5,
-    damageFormula: profile.damageFormula || profile.healFormula || null,
+    damageFormula: profile.damageFormula || null,
+    healFormula: profile.healFormula || null,
     saveAbility: profile.saveAbility || null,
     saveDc: profile.saveDc || null,
-    areaTemplate: inferAreaTemplate(profile),
-    affectedCellKeys: [],
-    affectedCombatantIds: [resolvedTarget._id],
-    summary: `${profile.name} targets ${resolvedTarget.displayName || resolvedTarget.name}.`,
+    areaTemplate: geometry.areaTemplate || inferAreaTemplate(profile),
+    affectedCellKeys: geometry.affectedCellKeys,
+    affectedCombatantIds: geometry.affectedCombatantIds.length
+      ? geometry.affectedCombatantIds
+      : [resolvedTarget._id],
+    summary:
+      geometry.affectedCombatantIds.length > 1
+        ? `${profile.name} reaches ${geometry.affectedCombatantIds.length} targets in the highlighted area.`
+        : `${profile.name} targets ${resolvedTarget.displayName || resolvedTarget.name}.`,
   };
 }

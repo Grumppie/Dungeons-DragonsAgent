@@ -4,6 +4,7 @@ import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import { ChatOpenAI } from "@langchain/openai";
 import { z } from "zod";
 
+import { inferAreaTemplate } from "../domain/combat/dice";
 import { applyWorldSeedToBlueprint } from "../domain/world/promptDrivenBlueprint";
 import { enrichNpcVoiceProfiles } from "./voiceProfiles";
 
@@ -350,17 +351,6 @@ function resolveProfileMatch(requestedAbility, actorSheet) {
     const haystack = normalizeName(`${profile.key} ${profile.name}`);
     return haystack.includes(requested) || requested.includes(haystack);
   }) || null;
-}
-
-function inferAreaTemplate(profile) {
-  const normalizedName = normalizeName(profile?.name || profile?.key);
-  if (normalizedName.includes("burning hands")) {
-    return { shape: "cone", sizeFeet: 15 };
-  }
-  if (normalizedName.includes("fireball")) {
-    return { shape: "radius", sizeFeet: 20 };
-  }
-  return null;
 }
 
 export async function generateAdventureBlueprintGraph(input) {

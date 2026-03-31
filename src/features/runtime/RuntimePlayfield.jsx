@@ -18,6 +18,7 @@ export function RuntimePlayfield({
   sceneContext,
   sceneFacts,
   sceneProgress,
+  combatPreview,
   boardView,
   onBoardViewChange,
   selectedCell,
@@ -65,6 +66,7 @@ export function RuntimePlayfield({
           activeScene={activeScene}
           mapInstance={mapInstance}
           sceneProgress={sceneProgress}
+          combatPreview={combatPreview}
           selectedCell={selectedCell}
           onSelectCell={onSelectCell}
           onMovePlayerToken={onMovePlayerToken}
