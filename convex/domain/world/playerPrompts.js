@@ -1,4 +1,5 @@
 import { applyScenePromptImpact } from "./interactions";
+import { buildSceneExchangeId } from "./exchanges";
 import { loadSceneRuntimeSnapshot } from "./runtimeSnapshot";
 
 export async function submitPlayerPromptForParticipant(ctx, {
@@ -21,12 +22,15 @@ export async function submitPlayerPromptForParticipant(ctx, {
     throw new Error("Prompt cannot be empty.");
   }
 
-  const resolvedVisibility = visibility || "private";
+  const resolvedVisibility = visibility || (participant.autoShareDmThreadToParty ? "party" : "private");
+  const exchangeId = buildSceneExchangeId(participant._id);
+  const sharedAt = resolvedVisibility === "party" ? Date.now() : undefined;
   const messageId = await ctx.db.insert("sceneMessages", {
     sessionId,
     runId: runtime.run._id,
     sceneId: runtime.activeScene._id,
     participantId: participant._id,
+    exchangeId,
     targetParticipantId: resolvedVisibility === "private" ? participant._id : undefined,
     visibility: resolvedVisibility,
     speakerType: "player",
@@ -37,6 +41,8 @@ export async function submitPlayerPromptForParticipant(ctx, {
     sourceLabel,
     landmarkRef: undefined,
     sceneVersion: 1,
+    sharedAt,
+    sharedByParticipantId: resolvedVisibility === "party" ? participant._id : undefined,
     content: trimmedContent,
     createdAt: Date.now(),
   });
@@ -56,6 +62,7 @@ export async function submitPlayerPromptForParticipant(ctx, {
   });
 
   return {
+    exchangeId,
     messageId,
     promptMode: promptMode ?? "auto",
     visibility: resolvedVisibility,

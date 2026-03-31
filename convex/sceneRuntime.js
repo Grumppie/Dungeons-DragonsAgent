@@ -18,6 +18,8 @@ import {
 import { moveParticipantTokenForScene } from "./domain/world/playerMovement";
 import { submitPlayerPromptForParticipant } from "./domain/world/playerPrompts";
 import { getSessionRuntimePayload } from "./domain/world/runtimeQueries";
+import { shareSceneExchangeForParticipant } from "./domain/world/exchanges";
+import { updateParticipantDmThreadPreference } from "./domain/session/mutations";
 
 export const getForSession = query({
   args: {
@@ -58,63 +60,60 @@ export const submitPlayerPrompt = mutation({
   },
 });
 
+export const shareSceneExchange = mutation({
+  args: {
+    sessionId: v.id("gameSessions"),
+    exchangeId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const user = await getOrCreateAppUser(ctx);
+    const participant = await ctx.db
+      .query("sessionParticipants")
+      .withIndex("by_session_user", (q) => q.eq("sessionId", args.sessionId).eq("userId", user._id))
+      .unique();
+    if (!participant || participant.userId !== user._id) {
+      throw new Error("Only the owning participant can share this exchange.");
+    }
+
+    return shareSceneExchangeForParticipant(ctx, {
+      sessionId: args.sessionId,
+      exchangeId: args.exchangeId,
+      ownerParticipantId: participant._id,
+    });
+  },
+});
+
 export const shareSceneMessage = mutation({
   args: {
     messageId: v.id("sceneMessages"),
   },
   handler: async (ctx, args) => {
-    const user = await getOrCreateAppUser(ctx);
     const message = await ctx.db.get(args.messageId);
-    if (!message) {
-      throw new Error("Message not found.");
+    if (!message?.sessionId || !message.exchangeId) {
+      throw new Error("Message is not part of a shareable exchange.");
     }
-
-    const ownerParticipantId = message.participantId || message.targetParticipantId;
-    if (!ownerParticipantId) {
-      throw new Error("Only player-scoped private interactions can be shared.");
-    }
-
-    const participant = await ctx.db.get(ownerParticipantId);
+    const user = await getOrCreateAppUser(ctx);
+    const participant = await ctx.db
+      .query("sessionParticipants")
+      .withIndex("by_session_user", (q) => q.eq("sessionId", message.sessionId).eq("userId", user._id))
+      .unique();
     if (!participant || participant.userId !== user._id) {
-      throw new Error("Only the owning participant can share this interaction.");
+      throw new Error("Only the owning participant can share this exchange.");
     }
-
-    await ctx.db.patch(message._id, {
-      visibility: "party",
-      targetParticipantId: undefined,
+    return shareSceneExchangeForParticipant(ctx, {
+      sessionId: message.sessionId,
+      exchangeId: message.exchangeId,
+      ownerParticipantId: participant._id,
     });
-
-    const voiceEvents = await ctx.db
-      .query("voiceEvents")
-      .withIndex("by_room", (q) => q.eq("roomId", message.sessionId))
-      .order("desc")
-      .take(40);
-    const matchingVoiceEvents = voiceEvents.filter(
-      (entry) => entry.sceneMessageId === message._id,
-    );
-    await Promise.all(
-      matchingVoiceEvents.map((entry) =>
-        ctx.db.patch(entry._id, {
-          visibility: "party",
-          targetParticipantId: undefined,
-        }),
-      ),
-    );
-
-    const matchingFacts = await ctx.db
-      .query("sceneFacts")
-      .withIndex("by_scene_source", (q) => q.eq("sceneId", message.sceneId).eq("sourceMessageId", message._id))
-      .collect();
-    await Promise.all(
-      matchingFacts.map((entry) =>
-        ctx.db.patch(entry._id, {
-          isPublic: true,
-          targetParticipantId: undefined,
-        }),
-      ),
-    );
-    return { shared: true };
   },
+});
+
+export const updateDmThreadPreference = mutation({
+  args: {
+    sessionId: v.id("gameSessions"),
+    autoShareDmThreadToParty: v.boolean(),
+  },
+  handler: async (ctx, args) => updateParticipantDmThreadPreference(ctx, args),
 });
 
 export const movePlayerToken = mutation({
@@ -143,6 +142,7 @@ export const persistDmReply = internalMutation({
     sessionId: v.id("gameSessions"),
     runId: v.id("adventureRuns"),
     sceneId: v.id("adventureScenes"),
+    exchangeId: v.optional(v.string()),
     content: v.string(),
     messageType: v.union(v.literal("reply"), v.literal("narration"), v.literal("system")),
     visibility: v.optional(v.union(v.literal("party"), v.literal("private"))),
@@ -150,6 +150,8 @@ export const persistDmReply = internalMutation({
     sourceKind: v.optional(v.string()),
     sourceId: v.optional(v.string()),
     sourceLabel: v.optional(v.string()),
+    sharedAt: v.optional(v.number()),
+    sharedByParticipantId: v.optional(v.id("sessionParticipants")),
   },
   handler: async (ctx, args) => persistDmReplyMessage(ctx, args),
 });
@@ -159,12 +161,15 @@ export const createDmReplyDraft = internalMutation({
     sessionId: v.id("gameSessions"),
     runId: v.id("adventureRuns"),
     sceneId: v.id("adventureScenes"),
+    exchangeId: v.optional(v.string()),
     messageType: v.union(v.literal("reply"), v.literal("narration"), v.literal("system")),
     visibility: v.optional(v.union(v.literal("party"), v.literal("private"))),
     targetParticipantId: v.optional(v.id("sessionParticipants")),
     sourceKind: v.optional(v.string()),
     sourceId: v.optional(v.string()),
     sourceLabel: v.optional(v.string()),
+    sharedAt: v.optional(v.number()),
+    sharedByParticipantId: v.optional(v.id("sessionParticipants")),
   },
   handler: async (ctx, args) => createDmReplyDraftMessage(ctx, args),
 });
@@ -189,6 +194,7 @@ export const persistVoiceEvent = internalMutation({
   args: {
     sessionId: v.id("gameSessions"),
     sceneMessageId: v.optional(v.id("sceneMessages")),
+    exchangeId: v.optional(v.string()),
     speakerType: v.union(v.literal("dm"), v.literal("npc")),
     speakerId: v.optional(v.string()),
     speakerName: v.string(),

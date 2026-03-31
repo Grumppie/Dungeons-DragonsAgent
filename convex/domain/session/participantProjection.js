@@ -2,6 +2,7 @@ export function projectParticipant(participant) {
   return {
     ...participant,
     visibleName: participant.characterName || participant.displayName,
+    autoShareDmThreadToParty: Boolean(participant.autoShareDmThreadToParty),
   };
 }
 

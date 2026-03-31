@@ -143,6 +143,7 @@ export default defineSchema({
     displayName: v.string(),
     characterName: v.string(),
     archetypeKey: v.optional(v.string()),
+    autoShareDmThreadToParty: v.optional(v.boolean()),
     status: participantStatusValidator,
     presenceState: presenceStateValidator,
     lastSeenAt: v.number(),
@@ -215,6 +216,7 @@ export default defineSchema({
     runId: v.id("adventureRuns"),
     sceneId: v.id("adventureScenes"),
     participantId: v.optional(v.id("sessionParticipants")),
+    exchangeId: v.optional(v.string()),
     targetParticipantId: v.optional(v.id("sessionParticipants")),
     visibility: v.optional(sceneMessageVisibility),
     speakerType: sceneMessageSpeakerType,
@@ -225,12 +227,15 @@ export default defineSchema({
     sourceLabel: v.optional(v.string()),
     landmarkRef: v.optional(v.string()),
     sceneVersion: v.optional(v.number()),
+    sharedAt: v.optional(v.number()),
+    sharedByParticipantId: v.optional(v.id("sessionParticipants")),
     content: v.string(),
     createdAt: v.number(),
   })
     .index("by_scene", ["sceneId", "createdAt"])
     .index("by_session", ["sessionId", "createdAt"])
-    .index("by_target", ["targetParticipantId", "createdAt"]),
+    .index("by_target", ["targetParticipantId", "createdAt"])
+    .index("by_session_exchange", ["sessionId", "exchangeId", "createdAt"]),
 
   sceneStates: defineTable({
     sceneId: v.id("adventureScenes"),
@@ -378,9 +383,15 @@ export default defineSchema({
     positionFeet: v.number(),
     positionXFeet: v.optional(v.number()),
     positionYFeet: v.optional(v.number()),
+    cellX: v.optional(v.number()),
+    cellY: v.optional(v.number()),
     attackProfiles: v.array(v.any()),
     spellProfiles: v.array(v.any()),
     resources: v.any(),
+    movementRemainingFeet: v.optional(v.number()),
+    actionAvailable: v.optional(v.boolean()),
+    bonusActionAvailable: v.optional(v.boolean()),
+    reactionAvailable: v.optional(v.boolean()),
     conditions: v.array(v.string()),
     deathSaves: v.any(),
     concentration: v.any(),
@@ -477,6 +488,7 @@ export default defineSchema({
   voiceEvents: defineTable({
     roomId: v.id("gameSessions"),
     sceneMessageId: v.optional(v.id("sceneMessages")),
+    exchangeId: v.optional(v.string()),
     speakerType: v.union(v.literal("dm"), v.literal("npc")),
     speakerId: v.optional(v.string()),
     speakerName: v.string(),
@@ -491,7 +503,8 @@ export default defineSchema({
   })
     .index("by_room", ["roomId", "createdAt"])
     .index("by_room_target", ["roomId", "targetParticipantId", "createdAt"])
-    .index("by_room_message", ["roomId", "sceneMessageId", "createdAt"]),
+    .index("by_room_message", ["roomId", "sceneMessageId", "createdAt"])
+    .index("by_room_exchange", ["roomId", "exchangeId", "createdAt"]),
 
   voiceCaches: defineTable({
     cacheKey: v.string(),
@@ -514,4 +527,48 @@ export default defineSchema({
   })
     .index("by_encounter", ["encounterId"])
     .index("by_actor_encounter", ["actorId", "encounterId"]),
+
+  partyChatMessages: defineTable({
+    sessionId: v.id("gameSessions"),
+    participantId: v.id("sessionParticipants"),
+    content: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_session", ["sessionId", "createdAt"])
+    .index("by_session_participant", ["sessionId", "participantId", "createdAt"]),
+
+  directThreads: defineTable({
+    sessionId: v.id("gameSessions"),
+    participantAId: v.id("sessionParticipants"),
+    participantBId: v.id("sessionParticipants"),
+    participantKey: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_session", ["sessionId", "updatedAt"])
+    .index("by_participant_key", ["participantKey"])
+    .index("by_session_participant_a", ["sessionId", "participantAId", "updatedAt"])
+    .index("by_session_participant_b", ["sessionId", "participantBId", "updatedAt"]),
+
+  directMessages: defineTable({
+    threadId: v.id("directThreads"),
+    senderParticipantId: v.id("sessionParticipants"),
+    content: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_thread", ["threadId", "createdAt"])
+    .index("by_thread_sender", ["threadId", "senderParticipantId", "createdAt"]),
+
+  playerNotes: defineTable({
+    sessionId: v.id("gameSessions"),
+    participantId: v.id("sessionParticipants"),
+    title: v.string(),
+    body: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_session_participant", ["sessionId", "participantId", "updatedAt"])
+    .index("by_participant", ["participantId", "updatedAt"]),
 });

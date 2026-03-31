@@ -100,6 +100,7 @@ async function streamDmReply({
   sourceKind,
   sourceId,
   sourceLabel,
+  exchangeId,
   draftMessageId,
   sessionId,
   visibility,
@@ -130,6 +131,7 @@ async function streamDmReply({
           synthesizeAndPersistVoiceEvent(ctx, {
             sessionId,
             sceneMessageId: draftMessageId,
+            exchangeId,
             speakerType: "dm",
             speakerName: "DM",
             transcript: chunk,
@@ -351,11 +353,14 @@ export async function respondToPromptAction(ctx, { sessionId, playerMessageId, p
         sceneId: runtime.activeScene._id,
         content: guardrail.reply,
         messageType: "reply",
+        exchangeId: playerMessage.exchangeId,
         visibility: playerMessage.visibility || "party",
         targetParticipantId: playerMessage.visibility === "private" ? playerMessage.participantId : undefined,
         sourceKind: playerMessage.sourceKind,
         sourceId: playerMessage.sourceId,
         sourceLabel: playerMessage.sourceLabel,
+        sharedAt: playerMessage.sharedAt,
+        sharedByParticipantId: playerMessage.sharedByParticipantId,
       });
 
       return {
@@ -375,12 +380,15 @@ export async function respondToPromptAction(ctx, { sessionId, playerMessageId, p
       sessionId,
       runId: runtime.run._id,
       sceneId: runtime.activeScene._id,
+      exchangeId: playerMessage.exchangeId,
       messageType: "reply",
       visibility: playerMessage.visibility || "party",
       targetParticipantId: playerMessage.visibility === "private" ? playerMessage.participantId : undefined,
       sourceKind: playerMessage.sourceKind,
       sourceId: playerMessage.sourceId,
       sourceLabel: playerMessage.sourceLabel,
+      sharedAt: playerMessage.sharedAt,
+      sharedByParticipantId: playerMessage.sharedByParticipantId,
     });
     await ctx.runMutation(internal.sceneRuntime.setDmStatus, {
       sessionId,
@@ -397,6 +405,7 @@ export async function respondToPromptAction(ctx, { sessionId, playerMessageId, p
       sourceKind: playerMessage.sourceKind,
       sourceId: playerMessage.sourceId,
       sourceLabel: playerMessage.sourceLabel,
+      exchangeId: playerMessage.exchangeId,
       draftMessageId,
       sessionId,
       visibility: playerMessage.visibility || "party",

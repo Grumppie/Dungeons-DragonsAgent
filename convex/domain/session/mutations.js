@@ -55,6 +55,7 @@ export async function createSession(ctx, args) {
     displayName: args.displayName.trim() || user.displayName || "Host",
     characterName:
       args.characterName?.trim() || args.displayName.trim() || user.displayName || "Host",
+    autoShareDmThreadToParty: false,
     status: "joined",
     presenceState: "online",
     lastSeenAt: now,
@@ -101,6 +102,7 @@ export async function joinSession(ctx, args) {
         args.characterName?.trim() ||
         existingParticipant.characterName ||
         existingParticipant.displayName,
+      autoShareDmThreadToParty: Boolean(existingParticipant.autoShareDmThreadToParty),
       status: "joined",
       presenceState: "online",
       lastSeenAt: now,
@@ -125,6 +127,7 @@ export async function joinSession(ctx, args) {
     displayName: args.displayName.trim() || user.displayName || "Adventurer",
     characterName:
       args.characterName?.trim() || args.displayName.trim() || user.displayName || "Adventurer",
+    autoShareDmThreadToParty: false,
     status: "joined",
     presenceState: "online",
     lastSeenAt: now,
@@ -215,6 +218,24 @@ export async function updateParticipantPresence(ctx, args) {
   await cleanupSessionIfInactive(ctx, session);
 
   return { ok: true };
+}
+
+export async function updateParticipantDmThreadPreference(ctx, args) {
+  const user = await getOrCreateAppUser(ctx);
+  const participant = await ctx.db
+    .query("sessionParticipants")
+    .withIndex("by_session_user", (q) => q.eq("sessionId", args.sessionId).eq("userId", user._id))
+    .unique();
+  if (!participant) {
+    throw new Error("Participant not found.");
+  }
+
+  await ctx.db.patch(participant._id, {
+    autoShareDmThreadToParty: Boolean(args.autoShareDmThreadToParty),
+    updatedAt: Date.now(),
+  });
+
+  return ctx.db.get(participant._id);
 }
 
 export async function leaveSessionByUser(ctx, args) {

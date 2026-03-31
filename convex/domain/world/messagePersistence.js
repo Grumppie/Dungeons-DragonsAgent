@@ -6,6 +6,7 @@ function buildDmMessagePayload(args) {
     runId: args.runId,
     sceneId: args.sceneId,
     participantId: undefined,
+    exchangeId: args.exchangeId,
     targetParticipantId: args.targetParticipantId,
     visibility: args.visibility || "party",
     speakerType: "dm",
@@ -16,6 +17,8 @@ function buildDmMessagePayload(args) {
     sourceLabel: args.sourceLabel,
     landmarkRef: undefined,
     sceneVersion: 1,
+    sharedAt: args.sharedAt,
+    sharedByParticipantId: args.sharedByParticipantId,
   };
 }
 
@@ -62,6 +65,7 @@ export async function persistVoiceEventRecord(ctx, args) {
   return ctx.db.insert("voiceEvents", {
     roomId: args.sessionId,
     sceneMessageId: args.sceneMessageId,
+    exchangeId: args.exchangeId,
     speakerType: args.speakerType,
     speakerId: args.speakerId,
     speakerName: args.speakerName,
