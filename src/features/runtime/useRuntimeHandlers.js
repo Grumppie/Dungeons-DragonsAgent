@@ -11,7 +11,6 @@ export function useRuntimeHandlers({
   searchCorpus,
   submitScenePrompt,
   movePlayerToken,
-  shareSceneMessage,
   respondToScenePrompt,
   sessionTitle,
   worldPrompt,
@@ -248,21 +247,6 @@ export function useRuntimeHandlers({
     }
   }
 
-  async function handleShareSceneMessage(messageId) {
-    if (!messageId) {
-      return;
-    }
-    setBusy("scene:share");
-    setError("");
-    try {
-      await shareSceneMessage({ messageId });
-    } catch (shareError) {
-      setError(String(shareError));
-    } finally {
-      setBusy((current) => (current === "scene:share" ? "" : current));
-    }
-  }
-
   return {
     handleCreateSession,
     handleJoinSession,
@@ -274,6 +258,5 @@ export function useRuntimeHandlers({
     handleSearchCorpus,
     handleSubmitScenePrompt,
     handleMovePlayerToken,
-    handleShareSceneMessage,
   };
 }

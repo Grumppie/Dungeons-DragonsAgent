@@ -53,9 +53,12 @@ export default function BetaLobbyApp() {
   const { auth, data, state, actions } = runtime;
   const { session, currentParticipant } = data;
   const hasJoinedSession = Boolean(session && currentParticipant);
+  const shellClassName = hasJoinedSession
+    ? "min-h-screen w-full px-3 py-3 md:px-4 md:py-4"
+    : "mx-auto min-h-screen w-full max-w-[1480px] px-4 py-6 md:px-6 xl:px-8";
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[1480px] px-4 py-6 md:px-6 xl:px-8">
+    <div className={shellClassName}>
       {!hasJoinedSession ? (
         <section className="mb-6 overflow-hidden rounded-[2rem] border border-border/60 bg-[linear-gradient(135deg,rgba(255,255,255,0.96),rgba(255,249,238,0.94))] p-6 shadow-sm md:p-8">
           <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-end">
@@ -91,22 +94,6 @@ export default function BetaLobbyApp() {
               <div className="flex flex-wrap gap-2">
                 <Badge variant="outline" className="rounded-full px-3 py-1">{session.roomPrivacy}</Badge>
                 <Badge variant="outline" className="rounded-full px-3 py-1">Code {session.joinCode}</Badge>
-                <Button
-                  type="button"
-                  variant={state.activePage === "runtime" ? "default" : "outline"}
-                  className="rounded-full"
-                  onClick={() => actions.setActivePage("runtime")}
-                >
-                  Runtime
-                </Button>
-                <Button
-                  type="button"
-                  variant={state.activePage === "rules" ? "default" : "outline"}
-                  className="rounded-full"
-                  onClick={() => actions.setActivePage("rules")}
-                >
-                  Rules
-                </Button>
               </div>
             </CardContent>
           </Card>
@@ -157,12 +144,13 @@ export default function BetaLobbyApp() {
               currentParticipant={data.currentParticipant}
               controlledCombatant={data.controlledCombatant}
               busy={state.busy}
-              activePage={state.activePage}
               searchQuery={state.searchQuery}
               searchResults={state.searchResults}
               corpusSources={data.corpusSources}
               selectedCombatTarget={state.selectedCombatTarget}
               selectedCell={state.selectedCell}
+              setBusy={actions.setBusy}
+              setError={actions.setError}
               onSearchQueryChange={actions.setSearchQuery}
               onSearch={actions.handleSearchCorpus}
               onSelectTarget={actions.setSelectedCombatTarget}
@@ -172,7 +160,6 @@ export default function BetaLobbyApp() {
               onConfirmCombatPreview={actions.handleConfirmCombatPreview}
               onSubmitPrompt={actions.handleSubmitScenePrompt}
               onMovePlayerToken={actions.handleMovePlayerToken}
-              onShareSceneMessage={actions.handleShareSceneMessage}
             />
           )}
 

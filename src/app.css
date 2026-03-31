@@ -2249,3 +2249,408 @@ button:disabled {
     @apply font-sans;
   }
 }
+
+.runtime-shell-immersive {
+  display: grid;
+  gap: 14px;
+}
+
+.runtime-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 0.75fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.runtime-playfield,
+.runtime-right-rail,
+.runtime-channel-panel,
+.runtime-scene-details,
+.runtime-notes-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.runtime-playfield .runtime-map-shell {
+  position: static;
+  min-height: 100%;
+}
+
+.runtime-playfield .runtime-command-deck,
+.runtime-right-rail,
+.runtime-scene-details,
+.runtime-notes-panel,
+.runtime-rules-panel {
+  padding: 18px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 251, 244, 0.96), rgba(250, 243, 230, 0.92));
+  border: 1px solid rgba(77, 54, 34, 0.12);
+  box-shadow: 0 16px 40px rgba(45, 33, 21, 0.08);
+}
+
+.runtime-tabs-list {
+  display: inline-grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 18px;
+  background: rgba(89, 67, 49, 0.08);
+}
+
+.runtime-channel-tabs-list {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.runtime-channel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: start;
+}
+
+.runtime-inline-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(73, 48, 32, 0.1);
+}
+
+.runtime-inline-toggle input {
+  accent-color: #6d5338;
+}
+
+.runtime-vitals-bar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.runtime-vital-chip,
+.runtime-stat-pill {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(73, 48, 32, 0.1);
+}
+
+.runtime-vital-chip span,
+.runtime-stat-pill span {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #725842;
+}
+
+.runtime-vital-chip strong,
+.runtime-stat-pill strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.98rem;
+}
+
+.runtime-thread-list,
+.runtime-feed-list {
+  display: grid;
+  gap: 10px;
+}
+
+.runtime-thread-section {
+  display: grid;
+  gap: 8px;
+}
+
+.runtime-thread-section-head h4,
+.runtime-thread-card-meta h4 {
+  margin: 4px 0 0;
+  font-family: "Copperplate Gothic Light", "Book Antiqua", Palatino, serif;
+}
+
+.runtime-thread-card,
+.runtime-feed-card,
+.runtime-empty-card,
+.runtime-detail-card {
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(73, 48, 32, 0.1);
+}
+
+.runtime-feed-card,
+.runtime-thread-card {
+  display: grid;
+  gap: 8px;
+}
+
+.runtime-feed-card strong {
+  font-size: 0.9rem;
+}
+
+.runtime-feed-card span {
+  font-size: 0.76rem;
+  color: #7b6550;
+}
+
+.runtime-feed-card p,
+.runtime-empty-card p,
+.runtime-detail-card p,
+.runtime-detail-card li {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.runtime-feed-card.self {
+  border-color: rgba(54, 108, 160, 0.16);
+  background: rgba(240, 246, 255, 0.84);
+}
+
+.runtime-thread-card-head,
+.thread-bubble-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: start;
+}
+
+.runtime-thread-card-actions,
+.thread-bubble-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.thread-bubble {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(73, 48, 32, 0.08);
+}
+
+.thread-bubble.player {
+  background: rgba(236, 243, 255, 0.92);
+  border-color: rgba(54, 108, 160, 0.14);
+}
+
+.thread-bubble.dm {
+  background: rgba(255, 249, 238, 0.94);
+}
+
+.thread-bubble-copy {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.thread-bubble-copy.clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.runtime-thread-facts ul,
+.runtime-detail-card ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+.runtime-chat-composer {
+  display: grid;
+  gap: 10px;
+}
+
+.runtime-chat-composer .memory-field {
+  margin-bottom: 0;
+}
+
+.runtime-direct-layout,
+.runtime-notes-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.72fr) minmax(0, 1.2fr);
+  gap: 12px;
+}
+
+.runtime-direct-participant-list,
+.runtime-notes-list {
+  display: grid;
+  gap: 8px;
+}
+
+.runtime-thread-picker,
+.runtime-note-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(73, 48, 32, 0.1);
+}
+
+.runtime-thread-picker.active,
+.runtime-note-card.active {
+  border-color: rgba(119, 91, 47, 0.34);
+  background: rgba(255, 248, 232, 0.92);
+}
+
+.runtime-thread-picker span,
+.runtime-note-card span {
+  font-size: 0.74rem;
+  color: #7b6550;
+}
+
+.runtime-thread-picker strong,
+.runtime-note-card strong {
+  font-size: 0.92rem;
+}
+
+.runtime-note-card p {
+  margin: 0;
+  color: #5b4636;
+  line-height: 1.45;
+}
+
+.runtime-note-editor,
+.runtime-direct-thread {
+  display: grid;
+  gap: 12px;
+}
+
+.runtime-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.runtime-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.runtime-detail-grid.two-column {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.runtime-bottom-hud {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.runtime-bottom-main {
+  display: grid;
+  gap: 10px;
+}
+
+.runtime-avatar-dock {
+  position: sticky;
+  bottom: 10px;
+  display: grid;
+  gap: 10px;
+  align-self: end;
+}
+
+.runtime-avatar-core {
+  width: 160px;
+  height: 160px;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  text-align: center;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255, 246, 225, 0.9), rgba(219, 191, 145, 0.92)),
+    linear-gradient(180deg, rgba(140, 104, 69, 0.94), rgba(102, 75, 50, 0.98));
+  border: 4px solid rgba(255, 250, 238, 0.72);
+  box-shadow: 0 14px 30px rgba(52, 37, 24, 0.18);
+}
+
+.runtime-avatar-core strong {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.runtime-avatar-core span {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.runtime-avatar-core small {
+  max-width: 8rem;
+  line-height: 1.3;
+}
+
+.runtime-avatar-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.runtime-audio-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.runtime-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.runtime-sheet-dialog {
+  max-width: min(720px, calc(100vw - 32px));
+}
+
+.runtime-shell-immersive .runtime-action-tray {
+  margin-top: 0;
+  padding: 16px 18px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 251, 244, 0.96), rgba(250, 243, 230, 0.92));
+}
+
+@media (max-width: 1120px) {
+  .runtime-main-grid,
+  .runtime-bottom-hud,
+  .runtime-detail-grid,
+  .runtime-detail-grid.two-column,
+  .runtime-direct-layout,
+  .runtime-notes-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .runtime-vitals-bar,
+  .runtime-stats-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .runtime-avatar-dock {
+    position: static;
+    justify-items: start;
+  }
+
+  .runtime-avatar-core {
+    width: 128px;
+    height: 128px;
+  }
+}
+
+@media (max-width: 720px) {
+  .runtime-vitals-bar,
+  .runtime-stats-strip,
+  .runtime-tabs-list,
+  .runtime-channel-tabs-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

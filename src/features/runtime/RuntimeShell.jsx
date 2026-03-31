@@ -1,15 +1,16 @@
-import React, { useRef, useState } from "react";
+import React from "react";
 
-import { PlayerHud } from "../hud/PlayerHud";
 import { ActionTray } from "../combat/ActionTray";
-import { SheetDrawer } from "../sheet/SheetDrawer";
 import { AudioBroadcastPlayer } from "../audio/AudioBroadcastPlayer";
 import { SelectionPopover } from "../map/SelectionPopover";
-import { RuntimeHistoryModals } from "./RuntimeHistoryModals";
-import { RuntimeCommandDeck } from "./RuntimeCommandDeck";
+import { SheetDrawer } from "../sheet/SheetDrawer";
+import { buildExchangePlaybackMessage } from "../chat/chatSelectors";
+import { AvatarDock } from "./AvatarDock";
+import { PlayerStatsStrip } from "./PlayerStatsStrip";
+import { RightRail } from "./RightRail";
 import { RuntimePlayfield } from "./RuntimePlayfield";
-import { RuntimeRulesPanel } from "./RuntimeRulesPanel";
 import { useRuntimeController } from "./useRuntimeController";
+import { useRuntimeShellState } from "./useRuntimeShellState";
 
 export function RuntimeShell({
   session,
@@ -19,12 +20,13 @@ export function RuntimeShell({
   currentParticipant,
   controlledCombatant,
   busy,
-  activePage,
   searchQuery,
   searchResults,
   corpusSources,
   selectedCombatTarget,
   selectedCell,
+  setBusy,
+  setError,
   onSearchQueryChange,
   onSearch,
   onSelectTarget,
@@ -34,134 +36,111 @@ export function RuntimeShell({
   onConfirmCombatPreview,
   onSubmitPrompt,
   onMovePlayerToken,
-  onShareSceneMessage,
 }) {
-  const [promptDraft, setPromptDraft] = useState("");
-  const [promptMode, setPromptMode] = useState("ask");
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [showDmHistory, setShowDmHistory] = useState(false);
-  const [showPartyHistory, setShowPartyHistory] = useState(false);
-  const [dmPlaybackRequest, setDmPlaybackRequest] = useState(null);
-  const promptInputRef = useRef(null);
-
   const {
     activeScene,
-    latestDmMessage,
-    recentDmMessages,
     activeSceneOpeningMessage,
-    dmHistoryItems,
-    partyHistory,
     sceneFacts,
     transcriptAudioHistory,
     speakerName,
   } = useRuntimeController({ session, adventure, sceneRuntime });
+  const shellState = useRuntimeShellState();
   const dmStatus = session?.dmStatus || "idle";
+  const activeTranscript = sceneRuntime?.liveTranscript?.slice(-1)?.[0] || null;
 
-  async function handlePromptSubmit(event) {
-    event.preventDefault();
-    if (!promptDraft.trim()) {
-      return;
-    }
-    await onSubmitPrompt({
-      content: promptDraft,
-      promptMode,
-      visibility: "private",
-    });
-    setPromptDraft("");
-  }
-
-  async function handleQuickPrompt({ content, promptMode: nextPromptMode, sourceKind, sourceId, sourceLabel }) {
+  async function handleQuickPrompt({ content, promptMode = "ask", sourceKind, sourceId, sourceLabel }) {
     if (!content?.trim()) {
       return;
     }
-    setPromptMode(nextPromptMode || "ask");
     onSelectCell(null);
     await onSubmitPrompt({
       content,
-      promptMode: nextPromptMode || "ask",
-      visibility: "private",
+      promptMode,
+      visibility: currentParticipant?.autoShareDmThreadToParty ? "party" : "private",
       sourceKind,
       sourceId,
       sourceLabel,
     });
   }
 
-  const activeTranscript = sceneRuntime?.liveTranscript?.slice(-1)?.[0] || null;
-
-  function handlePlaySceneMessage(message) {
+  function playReply(message) {
     if (!message?.content?.trim()) {
       return;
     }
-    setDmPlaybackRequest({
-      id: `${message._id || "dm"}-${Date.now()}`,
-      message: {
-        _id: message._id,
-        createdAt: message.createdAt,
-        speakerLabel: message.speakerLabel || "DM",
-        content: message.content,
-      },
+    shellState.requestPlayback({
+      _id: message._id,
+      createdAt: message.createdAt,
+      speakerLabel: message.speakerLabel || "DM",
+      content: message.content,
     });
   }
 
-  if (activePage === "rules") {
-    return (
-      <RuntimeRulesPanel
-        searchQuery={searchQuery}
-        searchResults={searchResults}
-        corpusSources={corpusSources}
-        busy={busy}
-        onSearchQueryChange={onSearchQueryChange}
-        onSearch={onSearch}
-      />
+  function playExchange(exchange) {
+    const playbackMessage = buildExchangePlaybackMessage(
+      exchange,
+      currentParticipant?.visibleName || "You",
     );
+    shellState.requestPlayback(playbackMessage);
   }
 
   return (
-    <div className="runtime-shell" data-testid="runtime-shell-root">
-      <RuntimeCommandDeck
-        sessionTitle={session.title}
-        activeScene={activeScene}
-        sceneProgress={sceneRuntime?.sceneProgress}
-        dmStatus={dmStatus}
-        speakerName={speakerName}
-        combat={combat}
-        activeTranscript={activeTranscript}
-        latestDmMessage={latestDmMessage}
-        sceneFacts={sceneFacts}
-      />
+    <div className="runtime-shell runtime-shell-immersive" data-testid="runtime-shell-root">
+      <div className="runtime-main-grid">
+        <RuntimePlayfield
+          session={session}
+          currentParticipant={currentParticipant}
+          controlledCombatant={controlledCombatant}
+          combat={combat}
+          activeScene={activeScene}
+          mapInstance={sceneRuntime?.mapInstance}
+          sceneContext={sceneRuntime?.sceneContext}
+          sceneFacts={sceneFacts}
+          sceneProgress={sceneRuntime?.sceneProgress}
+          boardView={shellState.boardView}
+          onBoardViewChange={shellState.setBoardView}
+          selectedCell={selectedCell}
+          onSelectCell={onSelectCell}
+          onMovePlayerToken={onMovePlayerToken}
+          selectedCombatTarget={selectedCombatTarget}
+          onSelectTarget={onSelectTarget}
+          searchQuery={searchQuery}
+          searchResults={searchResults}
+          corpusSources={corpusSources}
+          activeTranscript={activeTranscript}
+          dmStatus={dmStatus}
+          speakerName={speakerName}
+          busy={busy}
+          setBusy={setBusy}
+          setError={setError}
+          onSearchQueryChange={onSearchQueryChange}
+          onSearch={onSearch}
+        />
 
-      <RuntimePlayfield
-        session={session}
-        currentParticipant={currentParticipant}
-        combat={combat}
-        activeScene={activeScene}
-        mapInstance={sceneRuntime?.mapInstance}
-        sceneProgress={sceneRuntime?.sceneProgress}
-        selectedCell={selectedCell}
-        onSelectCell={onSelectCell}
-        onMovePlayerToken={onMovePlayerToken}
-        selectedCombatTarget={selectedCombatTarget}
-        onSelectTarget={onSelectTarget}
-        speakerName={speakerName}
-        promptDraft={promptDraft}
-        promptInputRef={promptInputRef}
-        busy={busy}
-        dmStatus={dmStatus}
-        latestDmMessage={latestDmMessage}
-        recentDmMessages={recentDmMessages}
-        onPromptChange={setPromptDraft}
-        onPromptSubmit={handlePromptSubmit}
-        onOpenDmHistory={() => setShowDmHistory(true)}
-        onOpenPartyHistory={() => setShowPartyHistory(true)}
-        onPlaySceneMessage={handlePlaySceneMessage}
-        onShareSceneMessage={onShareSceneMessage}
-      />
+        <RightRail
+          sessionId={session?._id}
+          currentParticipant={currentParticipant}
+          sceneRuntime={sceneRuntime}
+          dmStatus={dmStatus}
+          busy={busy}
+          channelView={shellState.channelView}
+          audioPaused={shellState.audioPaused}
+          setBusy={setBusy}
+          setError={setError}
+          onChannelViewChange={shellState.setChannelView}
+          onSubmitPrompt={onSubmitPrompt}
+          onPauseAudio={shellState.pauseAudio}
+          onResumeAudio={shellState.resumeAudio}
+          onPlayReply={playReply}
+          onPlayExchange={playExchange}
+        />
+      </div>
 
       <AudioBroadcastPlayer
         history={transcriptAudioHistory}
         activeSceneId={activeScene?._id}
         sceneOpeningMessage={activeSceneOpeningMessage}
-        playRequest={dmPlaybackRequest}
+        playRequest={shellState.playRequest}
+        controlRequest={shellState.controlRequest}
       />
 
       <SelectionPopover
@@ -174,31 +153,41 @@ export function RuntimeShell({
         onQuickPrompt={handleQuickPrompt}
       />
 
-      <RuntimeHistoryModals
-        showDmHistory={showDmHistory}
-        showPartyHistory={showPartyHistory}
-        dmHistoryItems={dmHistoryItems}
-        partyHistory={partyHistory}
-        onCloseDmHistory={() => setShowDmHistory(false)}
-        onClosePartyHistory={() => setShowPartyHistory(false)}
+      <div className="runtime-bottom-hud">
+        <AvatarDock
+          currentParticipant={currentParticipant}
+          controlledCombatant={controlledCombatant}
+          audioPaused={shellState.audioPaused}
+          onOpenSheet={() => shellState.setSheetMode("sheet")}
+          onOpenSpells={() => shellState.setSheetMode("spells")}
+          onOpenGear={() => shellState.setSheetMode("gear")}
+          onPauseAudio={shellState.pauseAudio}
+          onResumeAudio={shellState.resumeAudio}
+        />
+
+        <div className="runtime-bottom-main">
+          <ActionTray
+            combat={combat}
+            controlledCombatant={controlledCombatant}
+            selectedCombatTarget={selectedCombatTarget}
+            selectedCell={selectedCell}
+            onSelectTarget={onSelectTarget}
+            onPerformCombatAction={onPerformCombatAction}
+            onIssueCombatPreview={onIssueCombatPreview}
+            onConfirmCombatPreview={onConfirmCombatPreview}
+            busy={busy}
+            onOpenSheet={() => shellState.setSheetMode("sheet")}
+          />
+          <PlayerStatsStrip controlledCombatant={controlledCombatant} />
+        </div>
+      </div>
+
+      <SheetDrawer
+        combatant={controlledCombatant}
+        mode={shellState.sheetMode}
+        open={Boolean(shellState.sheetMode)}
+        onClose={() => shellState.setSheetMode("")}
       />
-
-      <PlayerHud currentParticipant={currentParticipant} controlledCombatant={controlledCombatant} combat={combat} />
-
-      <ActionTray
-        combat={combat}
-        controlledCombatant={controlledCombatant}
-        selectedCombatTarget={selectedCombatTarget}
-        selectedCell={selectedCell}
-        onSelectTarget={onSelectTarget}
-        onPerformCombatAction={onPerformCombatAction}
-        onIssueCombatPreview={onIssueCombatPreview}
-        onConfirmCombatPreview={onConfirmCombatPreview}
-        busy={busy}
-        onOpenSheet={() => setSheetOpen(true)}
-      />
-
-      <SheetDrawer combatant={controlledCombatant} open={sheetOpen} onClose={() => setSheetOpen(false)} />
     </div>
   );
 }

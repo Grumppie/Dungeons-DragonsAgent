@@ -17,6 +17,7 @@ export function AudioBroadcastPlayer({
   activeSceneId = null,
   sceneOpeningMessage = null,
   playRequest = null,
+  controlRequest = null,
 }) {
   const synthesizeBrowserFallback = useAction(api.voice.synthesizeBrowserFallback);
   const audioRef = useRef(null);
@@ -145,6 +146,24 @@ export function AudioBroadcastPlayer({
     handledPlayRequestIdsRef.current.add(playRequest.id);
     void playGeneratedMessage(playRequest.message);
   }, [playRequest]);
+
+  useEffect(() => {
+    if (!controlRequest?.id || !audioRef.current) {
+      return;
+    }
+
+    if (controlRequest.type === "pause") {
+      audioRef.current.pause();
+      awaitingGestureRef.current = false;
+      return;
+    }
+
+    if (controlRequest.type === "resume") {
+      void audioRef.current.play().catch(() => {
+        awaitingGestureRef.current = true;
+      });
+    }
+  }, [controlRequest]);
 
   useEffect(() => {
     if (!activeSceneId || !sceneOpeningMessage?.content?.trim()) {

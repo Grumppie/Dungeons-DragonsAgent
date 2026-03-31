@@ -1,69 +1,104 @@
 import React from "react";
 
 import { SceneGrid } from "../map/SceneGrid";
-import { DmCommandPanel } from "./DmCommandPanel";
+import { NotesPanel } from "../notes/NotesPanel";
+import { BoardTabs } from "./BoardTabs";
+import { PlayerVitalsBar } from "./PlayerVitalsBar";
+import { RuntimeCommandDeck } from "./RuntimeCommandDeck";
+import { RuntimeRulesPanel } from "./RuntimeRulesPanel";
+import { SceneDetailsPanel } from "./SceneDetailsPanel";
 
 export function RuntimePlayfield({
   session,
   currentParticipant,
+  controlledCombatant,
   combat,
   activeScene,
   mapInstance,
+  sceneContext,
+  sceneFacts,
   sceneProgress,
+  boardView,
+  onBoardViewChange,
   selectedCell,
   onSelectCell,
   onMovePlayerToken,
   selectedCombatTarget,
   onSelectTarget,
-  speakerName,
-  promptDraft,
-  promptInputRef,
-  busy,
+  searchQuery,
+  searchResults,
+  corpusSources,
+  activeTranscript,
   dmStatus,
-  latestDmMessage,
-  recentDmMessages,
-  onPromptChange,
-  onPromptSubmit,
-  onOpenDmHistory,
-  onOpenPartyHistory,
-  onPlaySceneMessage,
-  onShareSceneMessage,
+  speakerName,
+  busy,
+  setBusy,
+  setError,
+  onSearchQueryChange,
+  onSearch,
 }) {
   return (
     <section className="runtime-playfield">
-      <SceneGrid
-        key={activeScene?._id || "runtime-scene-grid"}
-        participants={session?.participants || []}
-        currentParticipantId={currentParticipant?._id}
-        combat={combat}
+      <RuntimeCommandDeck
+        sessionTitle={session?.title}
         activeScene={activeScene}
-        mapInstance={mapInstance}
         sceneProgress={sceneProgress}
-        selectedCell={selectedCell}
-        onSelectCell={onSelectCell}
-        onMovePlayerToken={onMovePlayerToken}
-        selectedCombatTarget={selectedCombatTarget}
-        onSelectTarget={onSelectTarget}
+        dmStatus={dmStatus}
         speakerName={speakerName}
+        combat={combat}
+        activeTranscript={activeTranscript}
+        latestDmMessage={null}
+        sceneFacts={sceneFacts}
       />
 
-      <div className="runtime-sidecar">
-        <DmCommandPanel
-          currentParticipant={currentParticipant}
-          promptDraft={promptDraft}
-          promptInputRef={promptInputRef}
-          busy={busy}
-          dmStatus={dmStatus}
-          latestDmMessage={latestDmMessage}
-          recentDmMessages={recentDmMessages}
-          onPromptChange={onPromptChange}
-          onPromptSubmit={onPromptSubmit}
-          onOpenDmHistory={onOpenDmHistory}
-          onOpenPartyHistory={onOpenPartyHistory}
-          onPlaySceneMessage={onPlaySceneMessage}
-          onShareSceneMessage={onShareSceneMessage}
+      <PlayerVitalsBar controlledCombatant={controlledCombatant} />
+      <BoardTabs value={boardView} onValueChange={onBoardViewChange} />
+
+      {boardView === "map" ? (
+        <SceneGrid
+          key={activeScene?._id || "runtime-scene-grid"}
+          participants={session?.participants || []}
+          currentParticipantId={currentParticipant?._id}
+          combat={combat}
+          activeScene={activeScene}
+          mapInstance={mapInstance}
+          sceneProgress={sceneProgress}
+          selectedCell={selectedCell}
+          onSelectCell={onSelectCell}
+          onMovePlayerToken={onMovePlayerToken}
+          selectedCombatTarget={selectedCombatTarget}
+          onSelectTarget={onSelectTarget}
+          speakerName={speakerName}
         />
-      </div>
+      ) : null}
+
+      {boardView === "scene" ? (
+        <SceneDetailsPanel
+          activeScene={activeScene}
+          sceneContext={sceneContext}
+          sceneFacts={sceneFacts}
+        />
+      ) : null}
+
+      {boardView === "lore" ? (
+        <RuntimeRulesPanel
+          searchQuery={searchQuery}
+          searchResults={searchResults}
+          corpusSources={corpusSources}
+          busy={busy}
+          onSearchQueryChange={onSearchQueryChange}
+          onSearch={onSearch}
+        />
+      ) : null}
+
+      {boardView === "notes" ? (
+        <NotesPanel
+          sessionId={session?._id}
+          busy={busy}
+          setBusy={setBusy}
+          setError={setError}
+        />
+      ) : null}
     </section>
   );
 }
