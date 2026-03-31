@@ -13,7 +13,7 @@ import { runSceneActionGraph } from "./graph/sceneActionGraph";
 import { resolveSceneScenarioUpdates } from "./scenarioUpdates";
 import { runNpcConversationGraph } from "../npc/graph/npcConversationGraph";
 import { applyNpcStateDelta } from "../npc/state";
-import { getTransitionResultForCell } from "./transitions";
+import { getGroupTransitionStatus } from "./transitions";
 
 function normalizePromptText(content) {
   return String(content || "").trim().toLowerCase();
@@ -217,27 +217,14 @@ export async function applyScenePromptImpact(ctx, {
 
   await Promise.all(sceneFactsToPersist.map((fact) => recordSceneFact(ctx, fact)));
 
-  const sessionParticipants = await ctx.db
-    .query("sessionParticipants")
-    .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
-    .collect();
+  const groupTransitionStatus = await getGroupTransitionStatus(ctx, {
+    sessionId,
+    scene,
+  });
 
-  for (const sessionParticipant of sessionParticipants) {
-    if (sessionParticipant.status === "left") {
-      continue;
-    }
-
-    const refreshedTransitionResult = await getTransitionResultForCell(ctx, {
-      scene,
-      x: sessionParticipant.sceneX,
-      y: sessionParticipant.sceneY,
+  if (groupTransitionStatus.hasActiveExit && groupTransitionStatus.everyoneInside && !groupTransitionStatus.combatActive) {
+    await ctx.runMutation(internal.sessions.advanceSceneFromMapTransition, {
+      sessionId,
     });
-
-    if (refreshedTransitionResult?.transitioned) {
-      await ctx.runMutation(internal.sessions.advanceSceneFromMapTransition, {
-        sessionId,
-      });
-      break;
-    }
   }
 }

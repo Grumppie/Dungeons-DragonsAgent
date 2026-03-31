@@ -4,6 +4,39 @@ import { getSceneMapInstance, getTransitionAnchorForCell } from "./mapInstances"
 import { runInitializeSceneGraph } from "./graph/initializeSceneGraph";
 import { runTransitionGraph } from "./graph/transitionGraph";
 
+function cellKey(x, y) {
+  return `${x}:${y}`;
+}
+
+function getActiveTransitionAnchors(mapInstance) {
+  return (mapInstance?.transitionAnchors || []).filter((anchor) => anchor.isActive);
+}
+
+function isWalkableCell(mapInstance, x, y) {
+  return Boolean(
+    mapInstance?.cells?.find((cell) => cell.x === x && cell.y === y && !cell.blocked),
+  );
+}
+
+export function buildExitZoneCellKeys(mapInstance) {
+  const activeAnchors = getActiveTransitionAnchors(mapInstance);
+  const zone = new Set(activeAnchors.map((anchor) => cellKey(anchor.x, anchor.y)));
+
+  for (const anchor of activeAnchors) {
+    for (let deltaY = -1; deltaY <= 1; deltaY += 1) {
+      for (let deltaX = -1; deltaX <= 1; deltaX += 1) {
+        const x = anchor.x + deltaX;
+        const y = anchor.y + deltaY;
+        if (isWalkableCell(mapInstance, x, y)) {
+          zone.add(cellKey(x, y));
+        }
+      }
+    }
+  }
+
+  return zone;
+}
+
 export async function initializeSceneRuntimeArtifacts(ctx, { run, scene }) {
   return runInitializeSceneGraph(ctx, { run, scene });
 }
@@ -236,5 +269,31 @@ export async function getTransitionResultForCell(ctx, { scene, x, y }) {
       ...anchor,
       isActive: true,
     },
+  };
+}
+
+export async function getGroupTransitionStatus(ctx, { sessionId, scene }) {
+  const [session, mapInstance, participants] = await Promise.all([
+    ctx.db.get(sessionId),
+    getSceneMapInstance(ctx, scene._id),
+    ctx.db
+      .query("sessionParticipants")
+      .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+      .collect(),
+  ]);
+  const run = session?.currentRunId ? await ctx.db.get(session.currentRunId) : null;
+  const activeParticipants = participants.filter((participant) => participant.status !== "left");
+  const exitZone = buildExitZoneCellKeys(mapInstance);
+  const combatActive = Boolean(run?.currentCombatEncounterId);
+  const everyoneInside = activeParticipants.length
+    ? activeParticipants.every((participant) => exitZone.has(cellKey(participant.sceneX, participant.sceneY)))
+    : false;
+
+  return {
+    combatActive,
+    exitZone,
+    hasActiveExit: Boolean(exitZone.size),
+    everyoneInside,
+    activeParticipants,
   };
 }

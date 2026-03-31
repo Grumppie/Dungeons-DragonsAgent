@@ -1,4 +1,5 @@
 import { inferWorldPreferences } from "./worldPrompt";
+import { buildOpeningSceneFromFamily, selectOpenerFamily } from "./openerFamilies";
 
 const THEME_PACKAGES = {
   pirate: {
@@ -208,8 +209,10 @@ function buildPromptClause(worldPrompt) {
 }
 
 function applyTopLevelFlavor(baseBlueprint, theme, preferences, sessionTitle) {
+  const openerFamily = selectOpenerFamily(preferences);
   return {
     ...baseBlueprint,
+    openerFamilyKey: openerFamily.key,
     title:
       baseBlueprint.title && baseBlueprint.title !== sessionTitle
         ? baseBlueprint.title
@@ -245,27 +248,13 @@ function buildOpeningRules(theme, order) {
 }
 
 function buildFlavoredOpeningScene(firstScene, theme, preferences) {
-  const sceneType = preferences.combatHeavy ? "combat" : preferences.investigationHeavy ? "exploration" : "intro";
+  const baseOpening = buildOpeningSceneFromFamily(firstScene, theme, preferences);
+  const sceneType = baseOpening.type;
   const interactables = sceneType === "combat" ? [] : buildOpeningInteractables(theme, firstScene.order || 1);
   const investigationRules = sceneType === "combat" ? [] : buildOpeningRules(theme, firstScene.order || 1);
 
   return {
-    ...firstScene,
-    type: sceneType,
-    title: preferences.combatHeavy ? theme.openingCombatTitle : theme.openingTitle,
-    objective: preferences.combatHeavy ? theme.openingCombatObjective : theme.openingObjective,
-    summary:
-      `${theme.patron} throws the party into ${theme.location}, with ${theme.rival} already pushing for ${theme.relic}.${buildPromptClause(preferences.worldPrompt)}`,
-    pressure: preferences.combatHeavy ? "high" : "rising",
-    encounterScale: preferences.combatHeavy ? "standard" : "none",
-    enemyTheme: theme.enemyTheme,
-    rewardPreview: preferences.combatHeavy
-      ? "Survive the opening clash and seize initiative."
-      : "Get a read on the room before the world closes its fist.",
-    sceneOpener: preferences.combatHeavy
-      ? `${theme.patron} was too late for a quiet entry. ${theme.rival} hits fast, the opening space goes live, and the party has to win its footing before it can ask questions.${buildPromptClause(preferences.worldPrompt)}`
-      : `${theme.patron} meets the party in ${theme.location} and points at three problems at once: a clue worth reading, a witness worth pressing, and one environmental lever that could change the route.${buildPromptClause(preferences.worldPrompt)}`,
-    mapTemplateKey: preferences.combatHeavy ? theme.combatMapTemplateKey : theme.introMapTemplateKey,
+    ...baseOpening,
     npcBriefs: firstScene.npcBriefs?.length
       ? firstScene.npcBriefs
       : [
@@ -276,7 +265,7 @@ function buildFlavoredOpeningScene(firstScene, theme, preferences) {
             voiceTone: "urgent, specific, and unwilling to waste momentum",
           },
           {
-            name: preferences.combatHeavy ? "Pinned Survivor" : "Shaken Witness",
+            name: sceneType === "combat" ? "Pinned Survivor" : "Shaken Witness",
             role: "Witness",
             motive: "Trade a dangerous fragment of truth for immediate protection.",
             voiceTone: "rattled, observant, and not fully trustworthy",

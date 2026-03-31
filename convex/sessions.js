@@ -34,6 +34,7 @@ import {
 const sceneBlueprintValidator = v.object({
   order: v.number(),
   type: v.string(),
+  openerFamilyKey: v.optional(v.string()),
   title: v.string(),
   objective: v.string(),
   objectiveText: v.optional(v.string()),
@@ -64,6 +65,7 @@ const adventureBlueprintValidator = v.object({
   questHook: v.string(),
   objective: v.string(),
   summary: v.string(),
+  openerFamilyKey: v.optional(v.string()),
   scenes: v.array(sceneBlueprintValidator),
 });
 

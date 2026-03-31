@@ -101,6 +101,9 @@ function inferThemeTags(scene) {
   if (scene.type) {
     tags.add(String(scene.type).toLowerCase());
   }
+  if (scene.openerFamilyKey) {
+    tags.add(`opener:${String(scene.openerFamilyKey).toLowerCase()}`);
+  }
   if (scene.enemyTheme) {
     tags.add("enemy_pressure");
   }

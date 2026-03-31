@@ -79,6 +79,17 @@ const INVESTIGATION_HEAVY_KEYWORDS = [
   "discovery",
 ];
 
+const OPENER_FAMILY_HINTS = [
+  { key: "hot_drop_arrival", keywords: ["drop", "arrival", "urgent", "crash"] },
+  { key: "ambush_under_pressure", keywords: ["ambush", "surrounded", "hunted", "trapped"] },
+  { key: "briefing_with_live_problem", keywords: ["briefing", "mission", "brief", "orders"] },
+  { key: "mystery_site_with_visible_leads", keywords: ["mystery", "clue", "investigation", "explore"] },
+  { key: "infiltration_breach", keywords: ["infiltration", "stealth", "heist", "breach"] },
+  { key: "holdout_defense", keywords: ["defend", "holdout", "siege", "defense"] },
+  { key: "chase_intercept", keywords: ["chase", "intercept", "pursuit", "convoy"] },
+  { key: "aftermath_pressure_room", keywords: ["aftermath", "wreckage", "fallout", "survivor"] },
+];
+
 export function inferWorldPreferences({ sessionTitle, worldPrompt }) {
   const prompt = normalizeText(worldPrompt);
   const combined = `${normalizeText(sessionTitle)} ${prompt}`.trim();
@@ -99,6 +110,20 @@ export function inferWorldPreferences({ sessionTitle, worldPrompt }) {
     (total, keyword) => total + (tokens.includes(keyword) ? 1 : 0),
     0,
   );
+  const openerFamily = OPENER_FAMILY_HINTS
+    .map((entry) => ({
+      ...entry,
+      score: entry.keywords.reduce((total, keyword) => total + (tokens.includes(keyword) ? 1 : 0), 0),
+    }))
+    .sort((left, right) => right.score - left.score)[0];
+
+  const preferredOpenerFamilyKey = openerFamily?.score
+    ? openerFamily.key
+    : combatScore > investigationScore
+      ? "ambush_under_pressure"
+      : investigationScore > combatScore
+        ? "mystery_site_with_visible_leads"
+        : "briefing_with_live_problem";
 
   return {
     worldPrompt: prompt,
@@ -108,5 +133,6 @@ export function inferWorldPreferences({ sessionTitle, worldPrompt }) {
     combatHeavy: combatScore > investigationScore,
     investigationHeavy: investigationScore > combatScore,
     openingSceneType: combatScore > investigationScore ? "combat" : "intro",
+    preferredOpenerFamilyKey,
   };
 }

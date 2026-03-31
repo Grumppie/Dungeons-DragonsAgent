@@ -1,7 +1,7 @@
 import { internal } from "../../_generated/api";
 import { getMapCellByCoordinates, getSceneMapInstance } from "./mapInstances";
 import { loadSceneRuntimeSnapshot } from "./runtimeSnapshot";
-import { getTransitionResultForCell } from "./transitions";
+import { getGroupTransitionStatus, getTransitionResultForCell } from "./transitions";
 
 export async function moveParticipantTokenForScene(ctx, {
   sessionId,
@@ -57,8 +57,13 @@ export async function moveParticipantTokenForScene(ctx, {
     x,
     y,
   });
+  const groupTransitionStatus = await getGroupTransitionStatus(ctx, {
+    sessionId,
+    scene: runtime.activeScene,
+  });
+  const movedIntoExitZone = groupTransitionStatus.exitZone.has(`${x}:${y}`);
 
-  if (transitionResult?.transitioned) {
+  if (groupTransitionStatus.hasActiveExit && groupTransitionStatus.everyoneInside && !groupTransitionStatus.combatActive) {
     const transitionAdvance = await ctx.runMutation(internal.sessions.advanceSceneFromMapTransition, {
       sessionId,
     });
@@ -78,8 +83,17 @@ export async function moveParticipantTokenForScene(ctx, {
     participantId: participant._id,
     x,
     y,
-    transitioned: Boolean(transitionResult?.transitioned),
-    transitionBlocked: Boolean(transitionResult?.blocked),
-    blockerReason: transitionResult?.blockerReason,
+    transitioned: false,
+    transitionBlocked:
+      Boolean(transitionResult?.blocked) ||
+      Boolean(movedIntoExitZone && groupTransitionStatus.combatActive) ||
+      Boolean(movedIntoExitZone && groupTransitionStatus.hasActiveExit && !groupTransitionStatus.everyoneInside),
+    blockerReason:
+      transitionResult?.blockerReason ||
+      (movedIntoExitZone && groupTransitionStatus.combatActive
+        ? "Finish combat before advancing to the next scene."
+        : movedIntoExitZone && groupTransitionStatus.hasActiveExit && !groupTransitionStatus.everyoneInside
+          ? "All active players must gather at the exit zone before the scene can change."
+          : null),
   };
 }
