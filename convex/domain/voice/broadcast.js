@@ -64,6 +64,7 @@ export async function synthesizeAndPersistVoiceEvent(ctx, args) {
   await ctx.runMutation(internal.sceneRuntime.persistVoiceEvent, {
     sessionId: args.sessionId,
     sceneMessageId: args.sceneMessageId,
+    exchangeId: args.exchangeId,
     speakerType: args.speakerType,
     speakerId: args.speakerId,
     speakerName: args.speakerName,

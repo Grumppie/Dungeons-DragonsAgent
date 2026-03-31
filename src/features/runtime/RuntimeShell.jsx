@@ -2,11 +2,15 @@ import React from "react";
 
 import { ActionTray } from "../combat/ActionTray";
 import { AudioBroadcastPlayer } from "../audio/AudioBroadcastPlayer";
+import {
+  buildExchangePlaybackRequest,
+  buildReplyPlaybackRequest,
+} from "../audio/playbackSelectors";
 import { SelectionPopover } from "../map/SelectionPopover";
 import { SheetDrawer } from "../sheet/SheetDrawer";
-import { buildExchangePlaybackMessage } from "../chat/chatSelectors";
 import { AvatarDock } from "./AvatarDock";
 import { PlayerStatsStrip } from "./PlayerStatsStrip";
+import { RightRailBoundary } from "./RightRailBoundary";
 import { RightRail } from "./RightRail";
 import { RuntimePlayfield } from "./RuntimePlayfield";
 import { useRuntimeController } from "./useRuntimeController";
@@ -65,23 +69,22 @@ export function RuntimeShell({
   }
 
   function playReply(message) {
-    if (!message?.content?.trim()) {
-      return;
-    }
-    shellState.requestPlayback({
-      _id: message._id,
-      createdAt: message.createdAt,
-      speakerLabel: message.speakerLabel || "DM",
-      content: message.content,
-    });
+    shellState.requestPlayback(
+      buildReplyPlaybackRequest({
+        message,
+        transcriptAudioHistory,
+      }),
+    );
   }
 
   function playExchange(exchange) {
-    const playbackMessage = buildExchangePlaybackMessage(
-      exchange,
-      currentParticipant?.visibleName || "You",
+    shellState.requestPlayback(
+      buildExchangePlaybackRequest({
+        exchange,
+        transcriptAudioHistory,
+        currentParticipantName: currentParticipant?.visibleName || "You",
+      }),
     );
-    shellState.requestPlayback(playbackMessage);
   }
 
   return (
@@ -118,23 +121,27 @@ export function RuntimeShell({
           onSearch={onSearch}
         />
 
-        <RightRail
-          sessionId={session?._id}
-          currentParticipant={currentParticipant}
-          sceneRuntime={sceneRuntime}
-          dmStatus={dmStatus}
-          busy={busy}
-          channelView={shellState.channelView}
-          audioPaused={shellState.audioPaused}
-          setBusy={setBusy}
-          setError={setError}
-          onChannelViewChange={shellState.setChannelView}
-          onSubmitPrompt={onSubmitPrompt}
-          onPauseAudio={shellState.pauseAudio}
-          onResumeAudio={shellState.resumeAudio}
-          onPlayReply={playReply}
-          onPlayExchange={playExchange}
-        />
+        <RightRailBoundary
+          resetKey={`${session?._id || "no-session"}:${currentParticipant?._id || "no-participant"}:${shellState.channelView}`}
+        >
+          <RightRail
+            sessionId={session?._id}
+            currentParticipant={currentParticipant}
+            sceneRuntime={sceneRuntime}
+            dmStatus={dmStatus}
+            busy={busy}
+            channelView={shellState.channelView}
+            audioPaused={shellState.audioPaused}
+            setBusy={setBusy}
+            setError={setError}
+            onChannelViewChange={shellState.setChannelView}
+            onSubmitPrompt={onSubmitPrompt}
+            onPauseAudio={shellState.pauseAudio}
+            onResumeAudio={shellState.resumeAudio}
+            onPlayReply={playReply}
+            onPlayExchange={playExchange}
+          />
+        </RightRailBoundary>
       </div>
 
       <AudioBroadcastPlayer
@@ -143,6 +150,7 @@ export function RuntimeShell({
         sceneOpeningMessage={activeSceneOpeningMessage}
         playRequest={shellState.playRequest}
         controlRequest={shellState.controlRequest}
+        audioPaused={shellState.audioPaused}
       />
 
       <SelectionPopover

@@ -2434,6 +2434,11 @@ button:disabled {
   line-height: 1.55;
 }
 
+.runtime-inline-hint {
+  font-size: 0.82rem;
+  color: #725842;
+}
+
 .runtime-feed-card.self {
   border-color: rgba(54, 108, 160, 0.16);
   background: rgba(240, 246, 255, 0.84);

@@ -40,12 +40,28 @@ export async function shareSceneExchangeForParticipant(ctx, {
     })
   ));
 
-  const voiceEvents = await ctx.db
-    .query("voiceEvents")
-    .withIndex("by_room_exchange", (q) => q.eq("roomId", sessionId).eq("exchangeId", exchangeId))
-    .collect();
+  const voiceEventsByExchange = exchangeId
+    ? await ctx.db
+        .query("voiceEvents")
+        .withIndex("by_room_exchange", (q) => q.eq("roomId", sessionId).eq("exchangeId", exchangeId))
+        .collect()
+    : [];
+  const voiceEventsByMessage = (
+    await Promise.all(
+      messages.map((message) =>
+        ctx.db
+          .query("voiceEvents")
+          .withIndex("by_room_message", (q) => q.eq("roomId", sessionId).eq("sceneMessageId", message._id))
+          .collect(),
+      ),
+    )
+  ).flat();
+  const voiceEvents = [...new Map(
+    [...voiceEventsByExchange, ...voiceEventsByMessage].map((entry) => [String(entry._id), entry]),
+  ).values()];
   await Promise.all(voiceEvents.map((entry) =>
     ctx.db.patch(entry._id, {
+      exchangeId: entry.exchangeId || exchangeId,
       visibility: "party",
       targetParticipantId: undefined,
     })

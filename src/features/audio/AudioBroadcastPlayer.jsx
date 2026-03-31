@@ -18,6 +18,7 @@ export function AudioBroadcastPlayer({
   sceneOpeningMessage = null,
   playRequest = null,
   controlRequest = null,
+  audioPaused = false,
 }) {
   const synthesizeBrowserFallback = useAction(api.voice.synthesizeBrowserFallback);
   const audioRef = useRef(null);
@@ -31,10 +32,16 @@ export function AudioBroadcastPlayer({
   const handledPlayRequestIdsRef = useRef(new Set());
   const autoplayedSceneIdsRef = useRef(new Set());
   const playTokenRef = useRef(0);
+  const audioPausedRef = useRef(audioPaused);
   const { isVoiceUnlocked } = useVoiceUnlock();
 
   function playNext() {
-    if (!audioRef.current || currentEntryRef.current || !pendingEntriesRef.current.length) {
+    if (
+      !audioRef.current ||
+      audioPausedRef.current ||
+      currentEntryRef.current ||
+      !pendingEntriesRef.current.length
+    ) {
       return;
     }
 
@@ -49,6 +56,26 @@ export function AudioBroadcastPlayer({
     void audioRef.current.play().catch(() => {
       awaitingGestureRef.current = true;
     });
+  }
+
+  function queueEntries(entries, { interrupt = false } = {}) {
+    const playableEntries = (entries || []).filter((entry) => entry?.audioUrl);
+    if (!playableEntries.length) {
+      return;
+    }
+
+    if (interrupt && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      currentEntryRef.current = null;
+      pendingEntriesRef.current = [...playableEntries, ...pendingEntriesRef.current];
+      awaitingGestureRef.current = false;
+      playNext();
+      return;
+    }
+
+    pendingEntriesRef.current.push(...playableEntries);
+    playNext();
   }
 
   function interruptAndPlay(entry) {
@@ -114,6 +141,13 @@ export function AudioBroadcastPlayer({
   }
 
   useEffect(() => {
+    audioPausedRef.current = audioPaused;
+    if (!audioPaused) {
+      playNext();
+    }
+  }, [audioPaused]);
+
+  useEffect(() => {
     if (!isVoiceUnlocked) {
       return;
     }
@@ -136,7 +170,7 @@ export function AudioBroadcastPlayer({
   }, [history, isVoiceUnlocked]);
 
   useEffect(() => {
-    if (!playRequest?.id || !playRequest?.message) {
+    if (!playRequest?.id) {
       return;
     }
     if (handledPlayRequestIdsRef.current.has(playRequest.id)) {
@@ -144,7 +178,13 @@ export function AudioBroadcastPlayer({
     }
 
     handledPlayRequestIdsRef.current.add(playRequest.id);
-    void playGeneratedMessage(playRequest.message);
+    if (playRequest.type === "queue") {
+      queueEntries(playRequest.entries, { interrupt: true });
+      return;
+    }
+    if (playRequest.type === "message" && playRequest.message) {
+      void playGeneratedMessage(playRequest.message);
+    }
   }, [playRequest]);
 
   useEffect(() => {
@@ -159,14 +199,21 @@ export function AudioBroadcastPlayer({
     }
 
     if (controlRequest.type === "resume") {
-      void audioRef.current.play().catch(() => {
-        awaitingGestureRef.current = true;
-      });
+      if (currentEntryRef.current) {
+        void audioRef.current.play().catch(() => {
+          awaitingGestureRef.current = true;
+        });
+        return;
+      }
+      playNext();
     }
   }, [controlRequest]);
 
   useEffect(() => {
     if (!activeSceneId || !sceneOpeningMessage?.content?.trim()) {
+      return;
+    }
+    if (audioPausedRef.current) {
       return;
     }
     if (autoplayedSceneIdsRef.current.has(activeSceneId)) {
@@ -179,7 +226,7 @@ export function AudioBroadcastPlayer({
     );
 
     if (matchingOpeningAudio?.audioUrl) {
-      interruptAndPlay(matchingOpeningAudio);
+      queueEntries([matchingOpeningAudio], { interrupt: true });
       return;
     }
 

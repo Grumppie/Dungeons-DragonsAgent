@@ -13,13 +13,35 @@ export function useRuntimeShellState() {
   const [playRequest, setPlayRequest] = useState(null);
   const [controlRequest, setControlRequest] = useState(null);
 
-  function requestPlayback(message) {
-    if (!message?.content?.trim()) {
+  function requestPlayback(request) {
+    if (!request) {
       return;
     }
+
+    const normalizedRequest =
+      request.type === "queue" || request.type === "message"
+        ? request
+        : {
+            type: "message",
+            message: request,
+          };
+
+    if (
+      normalizedRequest.type === "message" &&
+      !normalizedRequest.message?.content?.trim()
+    ) {
+      return;
+    }
+    if (
+      normalizedRequest.type === "queue" &&
+      !normalizedRequest.entries?.some((entry) => entry?.audioUrl)
+    ) {
+      return;
+    }
+
     setPlayRequest({
-      id: `${message._id || "runtime-playback"}-${Date.now()}`,
-      message,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      ...normalizedRequest,
     });
     if (audioPaused) {
       setAudioPaused(false);
