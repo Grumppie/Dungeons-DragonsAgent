@@ -2432,7 +2432,9 @@ button:disabled {
 }
 
 .runtime-playfield {
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
+  align-content: start;
 }
 
 .runtime-playfield-top {
@@ -2457,6 +2459,10 @@ button:disabled {
 
 .runtime-board-stage {
   display: grid;
+  min-width: 0;
+}
+
+.runtime-board-stage > * {
   min-width: 0;
 }
 
@@ -2744,16 +2750,21 @@ button:disabled {
 
 .runtime-command-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(260px, 0.82fr);
+  grid-template-columns: minmax(0, 1.28fr) minmax(280px, 0.78fr);
   gap: 16px;
-  align-items: stretch;
+  align-items: start;
 }
 
 .runtime-scene-brief {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(220px, 0.82fr);
   gap: 16px;
   align-items: start;
+}
+
+.runtime-scene-copy {
+  display: grid;
+  gap: 0;
 }
 
 .runtime-scene-brief h1,
@@ -2774,6 +2785,22 @@ button:disabled {
   color: #4f3c2f;
 }
 
+.runtime-scene-objective {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(82, 60, 43, 0.1);
+}
+
+.runtime-scene-objective p:last-child {
+  margin: 0;
+  line-height: 1.55;
+  color: #4f3c2f;
+}
+
 .runtime-signal-card {
   display: grid;
   gap: 10px;
@@ -2781,6 +2808,7 @@ button:disabled {
   border-radius: 22px;
   background: rgba(82, 60, 43, 0.06);
   border: 1px solid rgba(82, 60, 43, 0.1);
+  align-content: start;
 }
 
 .runtime-signal-quote {
@@ -2933,6 +2961,7 @@ button:disabled {
   .runtime-main-grid,
   .runtime-playfield-top,
   .runtime-command-hero,
+  .runtime-scene-brief,
   .runtime-bottom-hud,
   .runtime-detail-grid,
   .runtime-detail-grid.two-column,
