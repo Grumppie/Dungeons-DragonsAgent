@@ -11,6 +11,7 @@ import { useRuntimeChat } from "../chat/useRuntimeChat";
 export function RightRail({
   sessionId,
   currentParticipant,
+  combat,
   sceneRuntime,
   dmStatus,
   busy,
@@ -67,6 +68,7 @@ export function RightRail({
         <PartyChannelPanel
           currentParticipantId={chat.currentParticipantId}
           exchanges={chat.sharedPartyExchanges}
+          combatEvents={combat?.events || []}
           broadcastMessages={chat.partyBroadcastMessages}
           partyMessages={chat.partyMessages}
           participants={chat.participants}

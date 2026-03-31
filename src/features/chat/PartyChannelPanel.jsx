@@ -3,11 +3,13 @@ import React, { useMemo, useState } from "react";
 import { formatChatTime } from "@/contracts/chat";
 
 import { ChatComposer } from "./ChatComposer";
+import { CombatEventFeed } from "./CombatEventFeed";
 import { DmExchangeCard } from "./DmExchangeCard";
 
 export function PartyChannelPanel({
   currentParticipantId,
   exchanges,
+  combatEvents,
   broadcastMessages,
   partyMessages,
   participants,
@@ -87,6 +89,13 @@ export function PartyChannelPanel({
             </article>
           )}
         </div>
+      </div>
+
+      <div className="runtime-thread-section">
+        <div className="runtime-thread-section-head">
+          <p className="eyebrow">Combat Feed</p>
+        </div>
+        <CombatEventFeed events={combatEvents} />
       </div>
 
       <div className="runtime-thread-section">

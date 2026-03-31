@@ -6,6 +6,10 @@ import {
   GRID_FEET_PER_CELL,
   makeGridCellKey,
 } from "../../contracts/ui";
+import {
+  buildCombatImpactIndex,
+  describeCombatantVitalState,
+} from "../../contracts/combat";
 import { TERRAIN_KINDS } from "../../contracts/map";
 import { buildSceneMapLayout } from "../../../shared/mapTemplates";
 
@@ -149,6 +153,7 @@ function getParticipantTokenLabel(participant) {
 export function useMapState({
   participants,
   currentParticipantId,
+  controlledCombatantId,
   combat,
   activeScene,
   mapInstance,
@@ -164,6 +169,7 @@ export function useMapState({
     const mapCellsByKey = new Map(
       (mapInstance?.cells || []).map((cell) => [makeGridCellKey(cell.x, cell.y), cell]),
     );
+    const combatImpacts = buildCombatImpactIndex(combat?.events || []);
     const combatantMap = buildCombatantCellMap(combat?.combatants || []);
     const participantMap = buildParticipantCellMap(participants || [], currentParticipantId);
     const combatActive = combat?.encounter?.status === "active";
@@ -182,7 +188,17 @@ export function useMapState({
       const x = index % width;
       const y = Math.floor(index / width);
       const key = makeGridCellKey(x, y);
-      const combatant = combatantMap.get(key);
+      const rawCombatant = combatantMap.get(key);
+      const combatImpact = rawCombatant ? combatImpacts.get(String(rawCombatant._id)) || null : null;
+      const combatant = rawCombatant
+        ? {
+            ...rawCombatant,
+            isViewerControlledCombatant: rawCombatant._id === controlledCombatantId,
+            visibleVitalLabel: describeCombatantVitalState(rawCombatant, controlledCombatantId),
+            impactTone: combatImpact?.tone || "",
+            impactVariant: combatImpact?.variant ?? 0,
+          }
+        : null;
       const participant = participantMap.get(key);
       const interactable = interactableMap.get(key);
       const templateCell = mapCellsByKey.get(key) || fallbackLayout.cells.get(key);
@@ -240,6 +256,7 @@ export function useMapState({
   }, [
     activeScene,
     combat,
+    controlledCombatantId,
     currentParticipantId,
     mapInstance,
     participants,

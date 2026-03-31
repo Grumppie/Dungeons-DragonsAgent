@@ -23,6 +23,7 @@ export function SceneGrid({
   const mapState = useMapState({
     participants,
     currentParticipantId,
+    controlledCombatantId,
     combat,
     activeScene,
     mapInstance,
@@ -89,10 +90,10 @@ export function SceneGrid({
             >
               {cell.combatant ? (
                 <span
-                  className={`runtime-token ${cell.combatant.side} ${cell.tokenShape} ${cell.isSpeaking ? "speaking" : ""} ${cell.combatant._id === combat?.currentCombatant?._id ? "current" : ""}`}
+                  className={`runtime-token ${cell.combatant.side} ${cell.tokenShape} ${cell.isSpeaking ? "speaking" : ""} ${cell.combatant._id === combat?.currentCombatant?._id ? "current" : ""} ${cell.combatant.impactTone ? `impact-${cell.combatant.impactTone}` : ""} variant-${cell.combatant.impactVariant || 0}`}
                 >
                   <strong>{cell.combatant.displayName || cell.combatant.name}</strong>
-                  <small>{cell.combatant.currentHp}/{cell.combatant.maxHp}</small>
+                  <small>{cell.combatant.visibleVitalLabel}</small>
                 </span>
               ) : cell.participant ? (
                 <span className={`runtime-player-token ${cell.participant.isCurrentPlayer ? "self" : ""}`}>

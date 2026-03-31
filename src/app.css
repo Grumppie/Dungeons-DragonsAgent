@@ -1719,13 +1719,90 @@ button:disabled {
 }
 
 .runtime-token {
+  position: relative;
+  overflow: hidden;
   gap: 3px;
   padding: 4px;
   font-size: 0.72rem;
 }
 
+.runtime-token::after {
+  content: "";
+  position: absolute;
+  inset: auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
 .runtime-token strong {
+  position: relative;
+  z-index: 1;
   font-size: 0.78rem;
+}
+
+.runtime-token small {
+  position: relative;
+  z-index: 1;
+}
+
+.runtime-token.impact-damaged::after,
+.runtime-token.impact-healed::after {
+  opacity: 1;
+}
+
+.runtime-token.impact-damaged.variant-0::after {
+  inset: 12% 8% auto auto;
+  width: 28%;
+  height: 32%;
+  border-radius: 44% 56% 48% 52%;
+  background: rgba(127, 24, 24, 0.32);
+  transform: rotate(-14deg);
+}
+
+.runtime-token.impact-damaged.variant-1::after {
+  inset: auto auto 10% 10%;
+  width: 42%;
+  height: 3px;
+  background: rgba(98, 26, 22, 0.38);
+  box-shadow: 0 -10px 0 rgba(98, 26, 22, 0.22);
+  transform: rotate(-22deg);
+}
+
+.runtime-token.impact-damaged.variant-2::after {
+  inset: 18% auto auto 14%;
+  width: 18%;
+  height: 18%;
+  border-radius: 999px;
+  background: rgba(142, 32, 24, 0.34);
+  box-shadow:
+    14px 8px 0 rgba(142, 32, 24, 0.24),
+    3px 18px 0 rgba(142, 32, 24, 0.18);
+}
+
+.runtime-token.impact-healed.variant-0::after {
+  inset: 18% 14% auto auto;
+  width: 16%;
+  height: 46%;
+  border-radius: 999px;
+  background: rgba(122, 196, 147, 0.28);
+  box-shadow: -8px 10px 0 rgba(122, 196, 147, 0.16);
+}
+
+.runtime-token.impact-healed.variant-1::after {
+  inset: auto auto 16% 16%;
+  width: 40%;
+  height: 40%;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(154, 224, 177, 0.34), transparent 70%);
+}
+
+.runtime-token.impact-healed.variant-2::after {
+  inset: 12% auto auto 12%;
+  width: 34%;
+  height: 34%;
+  border-radius: 999px;
+  border: 2px solid rgba(138, 214, 163, 0.28);
 }
 
 .runtime-player-token {
@@ -2442,6 +2519,11 @@ button:disabled {
 .runtime-feed-card.self {
   border-color: rgba(54, 108, 160, 0.16);
   background: rgba(240, 246, 255, 0.84);
+}
+
+.runtime-feed-card.combat {
+  border-color: rgba(140, 86, 49, 0.16);
+  background: rgba(255, 248, 238, 0.84);
 }
 
 .runtime-thread-card-head,

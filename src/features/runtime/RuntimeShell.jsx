@@ -127,6 +127,7 @@ export function RuntimeShell({
           <RightRail
             sessionId={session?._id}
             currentParticipant={currentParticipant}
+            combat={combat}
             sceneRuntime={sceneRuntime}
             dmStatus={dmStatus}
             busy={busy}
@@ -158,6 +159,7 @@ export function RuntimeShell({
         selectedCombatTarget={selectedCombatTarget}
         activeScene={activeScene}
         combat={combat}
+        controlledCombatantId={controlledCombatant?._id}
         onSelectTarget={onSelectTarget}
         onClose={() => onSelectCell(null)}
         onQuickPrompt={handleQuickPrompt}

@@ -6,6 +6,7 @@ export function SelectionPopover({
   selectedCombatTarget,
   activeScene,
   combat,
+  controlledCombatantId,
   onSelectTarget,
   onClose,
   onQuickPrompt,
@@ -141,7 +142,9 @@ export function SelectionPopover({
 
       <p className="beta-copy">
         {combatant
-          ? `${combatant.side === "enemy" ? "Enemy" : "Party member"} on the field. ${combatant.currentHp}/${combatant.maxHp} HP.`
+          ? combatant._id === controlledCombatantId
+            ? `${combatant.side === "enemy" ? "Enemy" : "Party member"} on the field. ${combatant.visibleVitalLabel}.`
+            : `${combatant.side === "enemy" ? "Enemy" : "Party member"} on the field. Status: ${combatant.visibleVitalLabel}.`
           : interactable
             ? `This ${interactable.kind} can be ${interactable.interactionModes?.join(", ") || "inspected"}.`
             : `Use this space to investigate the terrain. Current objective: ${objective}`}
