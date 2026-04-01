@@ -31,6 +31,7 @@ import {
   resolveCombatProfile,
 } from "./targeting";
 import { buildSpellGeometry } from "./spellGeometry";
+import { getRuntimeMapForEncounter } from "../world/levelRuntime";
 
 export async function finalizeEncounterIfResolved(ctx, encounterId) {
   const refreshedCombatants = await ctx.db
@@ -417,7 +418,9 @@ async function resolveDodgeAction(ctx, { encounter, actor }) {
 
 export async function applyPlayerAction(ctx, encounter, actor, combatants, action) {
   const combatantMap = buildCombatantMap(combatants);
-  const mapInstance = await getSceneMapInstance(ctx, encounter.sceneId);
+  const mapInstance =
+    (await getRuntimeMapForEncounter(ctx, encounter)) ||
+    (await getSceneMapInstance(ctx, encounter.sceneId));
 
   if (action.type === "move") {
     return resolveMoveAction(ctx, {

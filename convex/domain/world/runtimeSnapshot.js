@@ -2,6 +2,7 @@ import { buildSceneMapInstance } from "./mapInstances";
 import { buildAuthoritativeSceneContext } from "./sceneContext";
 import { buildSceneProjection } from "./sceneState";
 import { normalizeVisibleMessages, normalizeVisibleSceneFacts, normalizeVoiceEvents } from "./runtimeVisibility";
+import { loadDungeonLevelRuntime } from "./levelRuntime";
 
 export async function loadSceneRuntimeSnapshot(ctx, sessionId, participantId) {
   const session = await ctx.db.get(sessionId);
@@ -51,14 +52,24 @@ export async function loadSceneRuntimeSnapshot(ctx, sessionId, participantId) {
     .take(30);
 
   const projection = await buildSceneProjection(ctx, { scene: activeScene });
-  const mapInstance = projection.mapInstance || buildSceneMapInstance(activeScene);
   const visibleMessages = normalizeVisibleMessages(messages, participantId);
   const visibleVoiceEvents = normalizeVoiceEvents(voiceEvents.reverse(), participantId);
   const visibleSceneFacts = normalizeVisibleSceneFacts(projection.sceneFacts || [], participantId);
-  const participants = await ctx.db
+  let participants = await ctx.db
     .query("sessionParticipants")
     .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
     .collect();
+  const dungeonLevelRuntime = await loadDungeonLevelRuntime(ctx, {
+    sessionId,
+    activeScene,
+  });
+  if (dungeonLevelRuntime?.participants?.length) {
+    participants = dungeonLevelRuntime.participants;
+  }
+  const mapInstance = dungeonLevelRuntime?.runtimeMap || {
+    ...(projection.mapInstance || buildSceneMapInstance(activeScene)),
+    kind: "sceneMap",
+  };
   const { _id: _sceneStateId, _creationTime: _sceneStateCreatedAt, ...sceneStateFields } =
     projection.sceneState || {};
   const activeSceneWithProjection = {
@@ -70,7 +81,7 @@ export async function loadSceneRuntimeSnapshot(ctx, sessionId, participantId) {
     activeScene: activeSceneWithProjection,
     sceneState: projection.sceneState || null,
     sceneProgress: projection.sceneProgress || null,
-    mapInstance,
+    mapInstance: dungeonLevelRuntime?.resolvedLevel || mapInstance,
     sceneFacts: visibleSceneFacts,
     messages: visibleMessages,
     participants,
@@ -86,6 +97,7 @@ export async function loadSceneRuntimeSnapshot(ctx, sessionId, participantId) {
     sceneProgress: projection.sceneProgress || null,
     mapInstance,
     sceneContext,
+    dungeonLevel: dungeonLevelRuntime?.level || null,
     sceneFacts: visibleSceneFacts,
     npcStates: projection.npcStates || [],
     messages: visibleMessages,

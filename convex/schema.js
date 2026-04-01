@@ -8,11 +8,22 @@ import {
 } from "./domain/session/validators";
 import {
   actStateValidator,
+  corridorDescriptorValidator,
+  doorDescriptorValidator,
+  doorStateEntryValidator,
+  entityPlacementValidator,
+  entityStateEntryValidator,
+  levelTransitionDescriptorValidator,
+  lightOverrideEntryValidator,
+  lightSourceValidator,
+  lightLevelValidator,
   interactableBlueprintValidator,
   investigationRuleValidator,
   landmarkValidator,
   mapCellValidator,
   pressureTierValidator,
+  roomDescriptorValidator,
+  roomVisitStateEntryValidator,
   sceneFactValidator,
   sceneNpcBriefValidator,
   scenePurposeValidator,
@@ -150,6 +161,9 @@ export default defineSchema({
     seatIndex: v.optional(v.number()),
     sceneX: v.optional(v.number()),
     sceneY: v.optional(v.number()),
+    currentLevelId: v.optional(v.id("dungeonLevels")),
+    visionRadiusCells: v.optional(v.number()),
+    darkvisionRadiusCells: v.optional(v.number()),
     sceneContributionCounter: v.optional(v.number()),
     lastMeaningfulSceneActionAt: v.optional(v.number()),
     isAnonymous: v.boolean(),
@@ -283,6 +297,56 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_scene", ["sceneId"]),
 
+  dungeonLevels: defineTable({
+    runId: v.id("adventureRuns"),
+    sessionId: v.id("gameSessions"),
+    sceneId: v.id("adventureScenes"),
+    levelOrder: v.number(),
+    width: v.number(),
+    height: v.number(),
+    cells: v.array(mapCellValidator),
+    rooms: v.array(roomDescriptorValidator),
+    corridors: v.array(corridorDescriptorValidator),
+    doors: v.array(doorDescriptorValidator),
+    entities: v.array(entityPlacementValidator),
+    lightSources: v.array(lightSourceValidator),
+    spawnPoint: v.object({
+      x: v.number(),
+      y: v.number(),
+    }),
+    levelTransitions: v.array(levelTransitionDescriptorValidator),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_scene", ["sceneId"])
+    .index("by_session", ["sessionId"])
+    .index("by_run", ["runId"]),
+
+  dungeonLevelStates: defineTable({
+    levelId: v.id("dungeonLevels"),
+    sessionId: v.id("gameSessions"),
+    sceneId: v.id("adventureScenes"),
+    changedCells: v.array(v.string()),
+    doorStatesById: v.array(doorStateEntryValidator),
+    entityStatesById: v.array(entityStateEntryValidator),
+    roomVisitStatesById: v.array(roomVisitStateEntryValidator),
+    lightOverridesByCell: v.array(lightOverrideEntryValidator),
+    updatedAt: v.number(),
+  })
+    .index("by_level", ["levelId"])
+    .index("by_scene", ["sceneId"])
+    .index("by_session", ["sessionId"]),
+
+  partyVisibility: defineTable({
+    sessionId: v.id("gameSessions"),
+    levelId: v.id("dungeonLevels"),
+    revealedCells: v.array(v.string()),
+    visibleCells: v.array(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_level", ["levelId"])
+    .index("by_session_level", ["sessionId", "levelId"]),
+
   sceneFacts: defineTable({
     sceneId: v.id("adventureScenes"),
     sourceMessageId: v.optional(v.id("sceneMessages")),
@@ -342,6 +406,7 @@ export default defineSchema({
     sessionId: v.id("gameSessions"),
     runId: v.id("adventureRuns"),
     sceneId: v.id("adventureScenes"),
+    levelId: v.optional(v.id("dungeonLevels")),
     status: combatEncounterStatus,
     round: v.number(),
     activeTurnIndex: v.number(),
@@ -388,6 +453,7 @@ export default defineSchema({
     attackProfiles: v.array(v.any()),
     spellProfiles: v.array(v.any()),
     resources: v.any(),
+    readiedWeaponKeys: v.optional(v.array(v.string())),
     movementRemainingFeet: v.optional(v.number()),
     actionAvailable: v.optional(v.boolean()),
     bonusActionAvailable: v.optional(v.boolean()),

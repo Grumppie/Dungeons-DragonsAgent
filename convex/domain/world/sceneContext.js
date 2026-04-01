@@ -10,8 +10,10 @@ function formatUnlockLabel(value) {
 }
 
 function summarizeTerrain(mapInstance) {
+  const cells =
+    mapInstance?.cells || Object.values(mapInstance?.cellsByKey || {});
   const counts = new Map();
-  for (const cell of mapInstance?.cells || []) {
+  for (const cell of cells) {
     const terrainKind = cell.terrainKind || "unknown";
     counts.set(terrainKind, (counts.get(terrainKind) || 0) + 1);
   }
@@ -109,6 +111,15 @@ function buildTransitionState(mapInstance) {
 }
 
 function buildDoorState(mapInstance) {
+  if (mapInstance?.kind === "dungeonLevel") {
+    return (mapInstance?.doors || []).map((door) => ({
+      x: door.x,
+      y: door.y,
+      doorState: door.state || "closed",
+      id: door.id,
+      autoOpen: Boolean(door.autoOpen),
+    }));
+  }
   return (mapInstance?.cells || [])
     .filter((cell) => cell.terrainKind === "doorway")
     .map((cell) => ({
@@ -116,6 +127,45 @@ function buildDoorState(mapInstance) {
       y: cell.y,
       doorState: cell.doorState || "closed",
     }));
+}
+
+function buildCurrentRoom(mapInstance, currentViewer) {
+  if (mapInstance?.kind !== "dungeonLevel" || !currentViewer?.position) {
+    return null;
+  }
+  const roomId = (mapInstance.cells || []).find(
+    (cell) =>
+      cell.x === currentViewer.position.x &&
+      cell.y === currentViewer.position.y,
+  )?.roomId;
+  if (!roomId) {
+    return null;
+  }
+  return (mapInstance.rooms || []).find((room) => room.id === roomId) || null;
+}
+
+function buildNearbyEntities(mapInstance, currentViewer) {
+  if (mapInstance?.kind !== "dungeonLevel" || !currentViewer?.position) {
+    return [];
+  }
+  return (mapInstance.entities || []).filter((entity) => {
+    const dx = Math.abs(entity.x - currentViewer.position.x);
+    const dy = Math.abs(entity.y - currentViewer.position.y);
+    return dx <= 3 && dy <= 3;
+  });
+}
+
+function buildLevelSummary(mapInstance) {
+  if (mapInstance?.kind !== "dungeonLevel") {
+    return null;
+  }
+  return {
+    levelId: mapInstance.levelId,
+    roomCount: (mapInstance.rooms || []).length,
+    doorCount: (mapInstance.doors || []).length,
+    entityCount: (mapInstance.entities || []).length,
+    exploredRoomCount: (mapInstance.rooms || []).filter((room) => room.visited).length,
+  };
 }
 
 export function buildAuthoritativeSceneContext({
@@ -139,6 +189,8 @@ export function buildAuthoritativeSceneContext({
   const visibleInteractables = buildVisibleInteractables(activeScene, mapInstance);
   const transitions = buildTransitionState(mapInstance);
   const currentViewer = party.find((entry) => entry.isViewer) || null;
+  const currentRoom = buildCurrentRoom(mapInstance, currentViewer);
+  const nearbyEntities = buildNearbyEntities(mapInstance, currentViewer);
 
   return {
     runTitle: run.title,
@@ -176,6 +228,18 @@ export function buildAuthoritativeSceneContext({
     party,
     viewer: currentViewer,
     visibleInteractables,
+    currentRoom,
+    nearbyEntities,
+    nearbyDoors: buildDoorState(mapInstance).filter((door) => {
+      if (!currentViewer?.position) {
+        return false;
+      }
+      return (
+        Math.abs(door.x - currentViewer.position.x) <= 1 &&
+        Math.abs(door.y - currentViewer.position.y) <= 1
+      );
+    }),
+    currentLevelSummary: buildLevelSummary(mapInstance),
     transitions,
     recentFacts: (sceneFacts || []).slice(-6).map((fact) => ({
       factType: fact.factType,

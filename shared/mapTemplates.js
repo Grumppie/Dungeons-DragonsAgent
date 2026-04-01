@@ -1,11 +1,15 @@
-const DEFAULT_MAP_WIDTH = 12;
-const DEFAULT_MAP_HEIGHT = 8;
+export const DEFAULT_MAP_WIDTH = 12;
+export const DEFAULT_MAP_HEIGHT = 8;
 
-function keyFor(x, y) {
+export function keyFor(x, y) {
   return `${x}:${y}`;
 }
 
-function createBaseLayout(width = DEFAULT_MAP_WIDTH, height = DEFAULT_MAP_HEIGHT, baseKind = "ground") {
+export function createBaseLayout(
+  width = DEFAULT_MAP_WIDTH,
+  height = DEFAULT_MAP_HEIGHT,
+  baseKind = "ground",
+) {
   const cells = new Map();
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -21,7 +25,7 @@ function createBaseLayout(width = DEFAULT_MAP_WIDTH, height = DEFAULT_MAP_HEIGHT
   return { width, height, cells, landmarks: [] };
 }
 
-function paintRect(layout, fromX, fromY, toX, toY, patch) {
+export function paintRect(layout, fromX, fromY, toX, toY, patch) {
   for (let y = fromY; y <= toY; y += 1) {
     for (let x = fromX; x <= toX; x += 1) {
       const cell = layout.cells.get(keyFor(x, y));
@@ -33,7 +37,7 @@ function paintRect(layout, fromX, fromY, toX, toY, patch) {
   }
 }
 
-function paintPoints(layout, points, patch) {
+export function paintPoints(layout, points, patch) {
   for (const [x, y] of points) {
     const cell = layout.cells.get(keyFor(x, y));
     if (!cell) {
@@ -43,7 +47,7 @@ function paintPoints(layout, points, patch) {
   }
 }
 
-function addLandmark(layout, name, cells) {
+export function addLandmark(layout, name, cells) {
   layout.landmarks.push({ name, cells });
 }
 

@@ -35,6 +35,7 @@ export function buildPlayerCombatant({
     attackProfiles: clone(sheet.attackProfiles),
     spellProfiles: clone(sheet.spellProfiles),
     resources: clone(sheet.resources),
+    readiedWeaponKeys: [],
     movementRemainingFeet: sheet.speed,
     actionAvailable: true,
     bonusActionAvailable: true,
@@ -128,15 +129,19 @@ export function buildPlayerFormation(participants, partySize, mapInstance) {
     buildPlayerCombatant({
       participant,
       sheetKey: participant.archetypeKey,
-      cellX: spawnCells[index]?.x ?? 2,
-      cellY: spawnCells[index]?.y ?? index + 1,
+      cellX:
+        typeof participant.sceneX === "number" ? participant.sceneX : spawnCells[index]?.x ?? 2,
+      cellY:
+        typeof participant.sceneY === "number" ? participant.sceneY : spawnCells[index]?.y ?? index + 1,
       partySize,
     }),
   );
 }
 
-export function buildEnemyFormation(enemyRoster, mapInstance) {
-  const spawnCells = buildSpawnCellsForSide(mapInstance, "enemy", enemyRoster.length);
+export function buildEnemyFormation(enemyRoster, mapInstance, spawnCellsOverride = []) {
+  const spawnCells = spawnCellsOverride.length
+    ? spawnCellsOverride
+    : buildSpawnCellsForSide(mapInstance, "enemy", enemyRoster.length);
   return enemyRoster.map((templateKey, index) => {
     const cell = spawnCells[index] || {
       x: templateKey === "archer" ? 10 : templateKey === "brute" ? 9 : 10,

@@ -3,6 +3,7 @@ import { getDefaultScenePosition } from "../session/participantProjection";
 import { getSceneMapInstance, getTransitionAnchorForCell } from "./mapInstances";
 import { runInitializeSceneGraph } from "./graph/initializeSceneGraph";
 import { runTransitionGraph } from "./graph/transitionGraph";
+import { getDungeonLevelByScene, seedDungeonLevelRuntime } from "./levelRuntime";
 
 function cellKey(x, y) {
   return `${x}:${y}`;
@@ -136,6 +137,15 @@ export async function persistAdventureRunFromBlueprint(ctx, { session, activePar
     updatedAt: now,
   });
 
+  if (firstSceneRecord) {
+    await seedDungeonLevelRuntime(ctx, {
+      sessionId: session._id,
+      run: { _id: runId },
+      scene: firstSceneRecord,
+      preserveCoordinates: false,
+    });
+  }
+
   return {
     runId,
     firstSceneRecord,
@@ -215,12 +225,14 @@ export async function advanceSceneState(ctx, sessionId) {
     .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
     .collect();
 
+  const nextLevel = await getDungeonLevelByScene(ctx, nextScene._id);
   await Promise.all(
     participants
       .filter((participant) => participant.status !== "left")
       .map((participant) =>
         ctx.db.patch(participant._id, {
           ...getDefaultScenePosition(participant.seatIndex ?? 0),
+          currentLevelId: nextLevel?._id,
           updatedAt: now,
         }),
       ),
@@ -229,6 +241,12 @@ export async function advanceSceneState(ctx, sessionId) {
   await initializeSceneRuntimeArtifacts(ctx, {
     run,
     scene: nextScene,
+  });
+  await seedDungeonLevelRuntime(ctx, {
+    sessionId,
+    run,
+    scene: nextScene,
+    preserveCoordinates: false,
   });
 
   return {

@@ -4,9 +4,15 @@ import { ensureSceneProgress, syncSceneTransitionUnlock } from "../sceneProgress
 import { ensureOpeningMessageForScene } from "../sceneMessages";
 import { ensureSceneState, syncSceneStateFromProgress } from "../sceneState";
 import { ensureSceneNpcStates } from "../../npc/state";
+import { ensureDungeonLevelArtifacts } from "../levelRuntime";
 
 export async function runInitializeSceneGraph(ctx, { run, scene }) {
   const mapInstance = await ensureSceneMapInstance(ctx, { scene });
+  const dungeonLevel = await ensureDungeonLevelArtifacts(ctx, {
+    sessionId: scene.sessionId,
+    run,
+    scene,
+  });
   const sceneProgress = await ensureSceneProgress(ctx, {
     scene,
     transitionAnchors: mapInstance?.transitionAnchors || [],
@@ -24,6 +30,7 @@ export async function runInitializeSceneGraph(ctx, { run, scene }) {
 
   return {
     mapInstance,
+    dungeonLevel,
     sceneProgress,
     sceneFacts,
     sceneState,

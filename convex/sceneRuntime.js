@@ -15,7 +15,11 @@ import {
   replaceSceneMessageContent,
   setSessionDmStatus,
 } from "./domain/world/messagePersistence";
-import { moveParticipantTokenForScene } from "./domain/world/playerMovement";
+import {
+  interactNearbyForParticipant,
+  moveParticipantStepForLevel,
+  moveParticipantTokenForScene,
+} from "./domain/world/playerMovement";
 import { submitPlayerPromptForParticipant } from "./domain/world/playerPrompts";
 import { getSessionRuntimePayload } from "./domain/world/runtimeQueries";
 import { shareSceneExchangeForParticipant } from "./domain/world/exchanges";
@@ -133,6 +137,49 @@ export const movePlayerToken = mutation({
       participant,
       x: args.x,
       y: args.y,
+    });
+  },
+});
+
+export const movePlayerStep = mutation({
+  args: {
+    sessionId: v.id("gameSessions"),
+    direction: v.union(
+      v.literal("up"),
+      v.literal("down"),
+      v.literal("left"),
+      v.literal("right"),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const user = await getOrCreateAppUser(ctx);
+    const participant = await getParticipantForSession(ctx, args.sessionId, user._id);
+    if (!participant) {
+      throw new Error("You are not part of this session.");
+    }
+    return moveParticipantStepForLevel(ctx, {
+      sessionId: args.sessionId,
+      participant,
+      direction: args.direction,
+    });
+  },
+});
+
+export const interactNearby = mutation({
+  args: {
+    sessionId: v.id("gameSessions"),
+    entityId: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const user = await getOrCreateAppUser(ctx);
+    const participant = await getParticipantForSession(ctx, args.sessionId, user._id);
+    if (!participant) {
+      throw new Error("You are not part of this session.");
+    }
+    return interactNearbyForParticipant(ctx, {
+      sessionId: args.sessionId,
+      participant,
+      entityId: args.entityId,
     });
   },
 });

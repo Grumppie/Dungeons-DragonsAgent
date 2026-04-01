@@ -14,6 +14,7 @@ import { rollDie, rollDice } from "./dice";
 import { completeEncounter, writeEvent } from "./encounterState";
 import { advanceToNextCombatant } from "./state";
 import { getSceneMapInstance } from "../world/mapInstances";
+import { getRuntimeMapForEncounter } from "../world/levelRuntime";
 
 export function getNearestEnemy(actor, combatants, side) {
   const candidates = combatants.filter(
@@ -102,7 +103,9 @@ export async function resolveEnemyTurn(ctx, encounterId, combatant) {
     .query("combatants")
     .withIndex("by_encounter", (q) => q.eq("encounterId", encounterId))
     .collect();
-  const mapInstance = await getSceneMapInstance(ctx, encounter.sceneId);
+  const mapInstance =
+    (await getRuntimeMapForEncounter(ctx, encounter)) ||
+    (await getSceneMapInstance(ctx, encounter.sceneId));
   const target = getNearestEnemy(combatant, combatants, "party");
   if (!target) {
     const partyCombatants = combatants.filter((entry) => entry.side === "party" && !entry.isDead);

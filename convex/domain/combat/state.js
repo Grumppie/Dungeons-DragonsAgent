@@ -18,6 +18,11 @@ import { rollDie } from "./dice";
 import { getOrCreateAppUser } from "../../lib/auth";
 import { buildEncounterTurnDeadline } from "./timers";
 import { ensureSceneMapInstance } from "../world/mapInstances";
+import {
+  getDungeonLevelState,
+  mergeDungeonLevelState,
+  patchDungeonLevelState,
+} from "../world/levelRuntime";
 
 export {
   clone,
@@ -69,13 +74,19 @@ export async function createEncounterForScene(
   { sessionId, runId, scene, participants, activate },
 ) {
   const partySize = participants.filter((participant) => participant.status !== "left").length;
-  const mapInstance = await ensureSceneMapInstance(ctx, { scene });
+  const level = scene.levelId ? await ctx.db.get(scene.levelId) : null;
+  const levelState = level ? await getDungeonLevelState(ctx, level._id) : null;
+  const mapInstance =
+    level && levelState
+      ? mergeDungeonLevelState(level, levelState)
+      : await ensureSceneMapInstance(ctx, { scene });
   const now = Date.now();
   const turnTimerEndsAt = activate ? await buildEncounterTurnDeadline(ctx, sessionId, now) : undefined;
   const encounterId = await ctx.db.insert("combatEncounters", {
     sessionId,
     runId,
     sceneId: scene._id,
+    levelId: scene.levelId,
     status: activate ? "active" : "setup",
     round: 1,
     activeTurnIndex: 0,
@@ -93,8 +104,10 @@ export async function createEncounterForScene(
 
   const activeParticipants = participants.filter((participant) => participant.status !== "left");
   const playerCombatants = buildPlayerFormation(activeParticipants, partySize, mapInstance);
-  const enemyRoster = buildEnemyRoster(partySize, scene.encounterScale);
-  const enemyCombatants = buildEnemyFormation(enemyRoster, mapInstance);
+  const enemyRoster = scene.enemyRoster?.length
+    ? scene.enemyRoster
+    : buildEnemyRoster(partySize, scene.encounterScale);
+  const enemyCombatants = buildEnemyFormation(enemyRoster, mapInstance, scene.enemySpawnCells || []);
   const combatants = [...playerCombatants, ...enemyCombatants];
   const insertedIds = [];
 
@@ -128,6 +141,7 @@ export async function createEncounterForScene(
       attackProfiles: combatant.attackProfiles,
       spellProfiles: combatant.spellProfiles,
       resources: combatant.resources,
+      readiedWeaponKeys: combatant.readiedWeaponKeys,
       movementRemainingFeet: combatant.movementRemainingFeet,
       actionAvailable: combatant.actionAvailable,
       bonusActionAvailable: combatant.bonusActionAvailable,
@@ -204,6 +218,28 @@ export async function completeEncounter(ctx, encounterId, winnerSide, reason) {
     winnerSide,
     updatedAt: now,
   });
+  const run = encounter.runId ? await ctx.db.get(encounter.runId) : null;
+  if (run?.currentCombatEncounterId === encounterId) {
+    await ctx.db.patch(run._id, {
+      currentCombatEncounterId: undefined,
+      updatedAt: now,
+    });
+  }
+  if (encounter.levelId) {
+    const levelState = await getDungeonLevelState(ctx, encounter.levelId);
+    const entityStatesById = (levelState?.entityStatesById || []).map((entry) =>
+      entry.encounterId === String(encounterId)
+        ? {
+            ...entry,
+            status: winnerSide === "party" ? "defeated" : "idle",
+            encounterId: undefined,
+          }
+        : entry,
+    );
+    await patchDungeonLevelState(ctx, encounter.levelId, {
+      entityStatesById,
+    });
+  }
   await writeEvent(
     ctx,
     encounterId,
@@ -367,6 +403,10 @@ export async function getActiveEncounterForSession(ctx, sessionId) {
   }
 
   if (!encounter) {
+    return null;
+  }
+
+  if (encounter.status !== "active") {
     return null;
   }
 

@@ -13,7 +13,7 @@ import {
   writeEvent,
 } from "./domain/combat/encounterState";
 import { primeCombatEncounter, resolvePendingTurns } from "./domain/combat/aiTurns";
-import { getSceneMapInstance } from "./domain/world/mapInstances";
+import { getRuntimeMapForEncounter } from "./domain/world/levelRuntime";
 
 async function loadEncounterActor(ctx, sessionId) {
   const user = await getOrCreateAppUser(ctx);
@@ -209,7 +209,9 @@ export const issuePreview = mutation({
       throw new Error("Your turn has already expired.");
     }
 
-    const mapInstance = await getSceneMapInstance(ctx, refreshedEncounter.sceneId);
+    const mapInstance =
+      (await getRuntimeMapForEncounter(ctx, refreshedEncounter)) ||
+      null;
     const payload = buildPreviewPayload(refreshedEncounter, actor, combatants, args.action, mapInstance);
     const previewId = await ctx.db.insert("actionPreviews", {
       actorId: actor._id,
