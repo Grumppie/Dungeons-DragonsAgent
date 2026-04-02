@@ -147,7 +147,10 @@ export function RuntimePlayfield({
       y: origin.y + delta.y,
     };
     const targetCell = mapState.cells.find((cell) => cell.x === target.x && cell.y === target.y);
-    if (!targetCell || targetCell.isHidden || targetCell.templateCell?.blocked || targetCell.combatant || targetCell.participant) {
+    const blocksMovement =
+      targetCell?.templateCell?.blocked &&
+      !(targetCell?.door?.autoOpen && targetCell?.door?.state !== "open");
+    if (!targetCell || targetCell.isHidden || blocksMovement || targetCell.combatant || targetCell.participant) {
       return null;
     }
     setOptimisticPosition(target);

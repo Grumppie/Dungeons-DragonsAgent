@@ -143,6 +143,20 @@ function buildDungeonEntityMap(mapInstance) {
   );
 }
 
+function buildDungeonDoorMap(mapInstance) {
+  return new Map(
+    (mapInstance?.doors || []).map((door) => [
+      makeGridCellKey(door.x, door.y),
+      {
+        ...door,
+        kind: "door",
+        label: door.state === "open" ? "Open Door" : "Closed Door",
+        interactionModes: door.state === "open" ? ["inspect"] : ["use", "inspect"],
+      },
+    ]),
+  );
+}
+
 function buildObjectiveKeywords(activeScene) {
   return String(activeScene?.objective || "")
     .toLowerCase()
@@ -203,6 +217,7 @@ export function useMapState({
           (item) => !item.hidden || revealedInteractableIds.has(item.id),
         );
     const objectiveKeywords = buildObjectiveKeywords(activeScene);
+    const doorMap = isDungeonLevel ? buildDungeonDoorMap(mapInstance) : new Map();
     const interactableMap = isDungeonLevel
       ? buildDungeonEntityMap(mapInstance)
       : new Map(
@@ -230,7 +245,8 @@ export function useMapState({
           }
         : null;
       const participant = participantMap.get(key);
-      const interactable = interactableMap.get(key);
+      const door = doorMap.get(key) || null;
+      const interactable = interactableMap.get(key) || door;
       const templateCell = mapCellsByKey.get(key) || fallbackLayout.cells.get(key) || {
         x,
         y,
@@ -274,6 +290,7 @@ export function useMapState({
         combatant,
         participant,
         interactable,
+        door,
         templateCell,
         isSelected,
         isTargeted,

@@ -88,6 +88,7 @@ export function DungeonCanvas({
       y: cell.y,
       combatant: cell.combatant,
       interactable: cell.interactable,
+      door: cell.door,
       terrain: cell.templateCell,
     });
     if (
