@@ -54,6 +54,7 @@ export function RuntimeShell({
     if (!content?.trim()) {
       return;
     }
+    shellState.setInteractionChoices([]);
     onSelectCell(null);
     await onSubmitPrompt({
       content,
@@ -69,6 +70,9 @@ export function RuntimeShell({
     const result = await onInteractNearby?.(entityId);
     if (!result) {
       return null;
+    }
+    if (result.code !== "choose") {
+      shellState.setInteractionChoices([]);
     }
     if (result.code === "prompt") {
       const verb =
@@ -86,18 +90,19 @@ export function RuntimeShell({
       });
     }
     if (result.code === "choose" && result.options?.length) {
-      onSelectCell({
-        x: result.options[0].x,
-        y: result.options[0].y,
-        interactable: {
-          id: result.options[0].id,
-          label: result.options[0].label,
-          kind: result.options[0].type,
-          interactionModes: ["use"],
-        },
-      });
+      shellState.setInteractionChoices(result.options);
     }
     return result;
+  }
+
+  function handleSelectCell(nextCell) {
+    shellState.setInteractionChoices([]);
+    onSelectCell(nextCell);
+  }
+
+  function handleCloseSelection() {
+    shellState.setInteractionChoices([]);
+    onSelectCell(null);
   }
 
   function playReply(message) {
@@ -137,7 +142,7 @@ export function RuntimeShell({
             boardView={shellState.boardView}
             onBoardViewChange={shellState.setBoardView}
             selectedCell={selectedCell}
-            onSelectCell={onSelectCell}
+            onSelectCell={handleSelectCell}
             onMovePlayerStep={onMovePlayerStep}
             onInteractNearby={handleInteractNearby}
             onMoveCombatantToCell={onMoveCombatantToCell}
@@ -207,12 +212,14 @@ export function RuntimeShell({
 
       <SelectionPopover
         selectedCell={selectedCell}
+        interactionChoices={shellState.interactionChoices}
         selectedCombatTarget={selectedCombatTarget}
         activeScene={activeScene}
         combat={combat}
         controlledCombatantId={controlledCombatant?._id}
         onSelectTarget={onSelectTarget}
-        onClose={() => onSelectCell(null)}
+        onChooseInteraction={handleInteractNearby}
+        onClose={handleCloseSelection}
         onQuickPrompt={handleQuickPrompt}
       />
 

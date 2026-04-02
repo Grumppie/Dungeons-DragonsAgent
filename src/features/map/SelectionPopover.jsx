@@ -1,29 +1,65 @@
 import React from "react";
 import { getSelectionTitle } from "../../lib/runtimeMappers";
 
+function formatInteractionType(option) {
+  if (!option?.type) {
+    return "interaction";
+  }
+  if (option.type === "door") {
+    return "door";
+  }
+  if (option.type === "entity") {
+    return "entity";
+  }
+  return String(option.type).replace(/_/g, " ");
+}
+
 export function SelectionPopover({
   selectedCell,
+  interactionChoices,
   selectedCombatTarget,
   activeScene,
   combat,
   controlledCombatantId,
   onSelectTarget,
+  onChooseInteraction,
   onClose,
   onQuickPrompt,
 }) {
-  if (!selectedCell) {
+  if (!selectedCell && !(interactionChoices?.length > 0)) {
     return null;
   }
 
-  const combatant = selectedCell.combatant || null;
-  const interactable = selectedCell.interactable || null;
+  const combatant = selectedCell?.combatant || null;
+  const interactable = selectedCell?.interactable || null;
   const target = combat?.combatants?.find((entry) => entry._id === selectedCombatTarget) || null;
   const objective = activeScene?.objective || "Explore the current scene.";
   const investigationRule = interactable
     ? (activeScene?.investigationRules || []).find((rule) => rule.sourceId === interactable.id)
     : null;
+  const hasInteractionChoices = interactionChoices?.length > 0;
 
   function renderActions() {
+    if (hasInteractionChoices) {
+      return (
+        <div className="selection-choice-list">
+          {interactionChoices.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className="selection-choice-button"
+              onClick={() => onChooseInteraction?.(option.id)}
+            >
+              <strong>{option.label}</strong>
+              <span>
+                {formatInteractionType(option)} at {option.x},{option.y}
+              </span>
+            </button>
+          ))}
+        </div>
+      );
+    }
+
     if (combatant) {
       const name = combatant.displayName || combatant.name;
       const canTargetCombatant = combat?.encounter?.status === "active";
@@ -132,7 +168,9 @@ export function SelectionPopover({
         <div>
           <p className="eyebrow">Selection</p>
           <h3>
-            {getSelectionTitle({ combatant, interactable })}
+            {hasInteractionChoices
+              ? "Choose Nearby Interaction"
+              : getSelectionTitle({ combatant, interactable })}
           </h3>
         </div>
         <button type="button" className="secondary" onClick={onClose}>
@@ -141,7 +179,9 @@ export function SelectionPopover({
       </div>
 
       <p className="beta-copy">
-        {combatant
+        {hasInteractionChoices
+          ? "Multiple nearby interactions are in range. Pick the exact target you want to use."
+          : combatant
           ? combatant._id === controlledCombatantId
             ? `${combatant.side === "enemy" ? "Enemy" : "Party member"} on the field. ${combatant.visibleVitalLabel}.`
             : `${combatant.side === "enemy" ? "Enemy" : "Party member"} on the field. Status: ${combatant.visibleVitalLabel}.`
@@ -150,7 +190,7 @@ export function SelectionPopover({
             : `Use this space to investigate the terrain. Current objective: ${objective}`}
       </p>
 
-      {interactable ? (
+      {interactable && !hasInteractionChoices ? (
         <p className="focus-target-line">
           {investigationRule
             ? `This interaction can advance discovery${investigationRule.progressDelta ? ` (+${investigationRule.progressDelta})` : ""}.`
@@ -158,7 +198,7 @@ export function SelectionPopover({
         </p>
       ) : null}
 
-      {target ? (
+      {target && !hasInteractionChoices ? (
         <p className="focus-target-line">
           Current target: <strong>{target.displayName || target.name}</strong>
         </p>

@@ -2321,6 +2321,31 @@ button:disabled {
   overflow: auto;
 }
 
+.selection-choice-list {
+  display: grid;
+  gap: 10px;
+}
+
+.selection-choice-button {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 251, 242, 0.88);
+  border: 1px solid rgba(73, 48, 32, 0.14);
+  color: #2f1f18;
+}
+
+.selection-choice-button strong {
+  font-size: 0.94rem;
+}
+
+.selection-choice-button span {
+  font-size: 0.76rem;
+  color: #6d5440;
+}
+
 .history-drawer-panel {
   position: absolute;
   top: 0;
