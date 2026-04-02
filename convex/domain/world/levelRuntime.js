@@ -1,5 +1,5 @@
-import { computeFOV } from "../../../shared/fov";
-import { buildTestDungeonLevel } from "../../../shared/dungeonTestLevel";
+import { computeFOV } from "../../../shared/fov.js";
+import { buildTestDungeonLevel } from "../../../shared/dungeonTestLevel.js";
 
 function buildCellKey(x, y) {
   return `${x}:${y}`;
@@ -185,44 +185,51 @@ export async function syncParticipantsToDungeonLevel(ctx, {
     .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
     .collect();
 
-  await Promise.all(
-    participants
-      .filter((participant) => participant.status !== "left")
-      .map(async (participant) => {
-        const shouldPreserve =
-          preserveCoordinates &&
-          participant.currentLevelId === level._id &&
-          typeof participant.sceneX === "number" &&
-          typeof participant.sceneY === "number";
-        const position = shouldPreserve
-          ? { x: participant.sceneX, y: participant.sceneY }
-          : buildSpawnPosition(level.spawnPoint, participant.seatIndex ?? 0);
-        const nextPatch = {
-          currentLevelId: level._id,
-          sceneX: position.x,
-          sceneY: position.y,
-          visionRadiusCells:
-            typeof participant.visionRadiusCells === "number" ? participant.visionRadiusCells : 6,
-          darkvisionRadiusCells:
-            typeof participant.darkvisionRadiusCells === "number"
-              ? participant.darkvisionRadiusCells
-              : 0,
-          updatedAt: Date.now(),
-        };
-        const changed =
-          participant.currentLevelId !== nextPatch.currentLevelId ||
-          participant.sceneX !== nextPatch.sceneX ||
-          participant.sceneY !== nextPatch.sceneY ||
-          participant.visionRadiusCells !== nextPatch.visionRadiusCells ||
-          participant.darkvisionRadiusCells !== nextPatch.darkvisionRadiusCells;
-        if (!changed) {
-          return;
-        }
+  const patchedParticipants = await Promise.all(
+    participants.map(async (participant) => {
+      if (participant.status === "left") {
+        return participant;
+      }
+
+      const shouldPreserve =
+        preserveCoordinates &&
+        participant.currentLevelId === level._id &&
+        typeof participant.sceneX === "number" &&
+        typeof participant.sceneY === "number";
+      const position = shouldPreserve
+        ? { x: participant.sceneX, y: participant.sceneY }
+        : buildSpawnPosition(level.spawnPoint, participant.seatIndex ?? 0);
+      const nextPatch = {
+        currentLevelId: level._id,
+        sceneX: position.x,
+        sceneY: position.y,
+        visionRadiusCells:
+          typeof participant.visionRadiusCells === "number" ? participant.visionRadiusCells : 6,
+        darkvisionRadiusCells:
+          typeof participant.darkvisionRadiusCells === "number"
+            ? participant.darkvisionRadiusCells
+            : 0,
+        updatedAt: Date.now(),
+      };
+      const changed =
+        participant.currentLevelId !== nextPatch.currentLevelId ||
+        participant.sceneX !== nextPatch.sceneX ||
+        participant.sceneY !== nextPatch.sceneY ||
+        participant.visionRadiusCells !== nextPatch.visionRadiusCells ||
+        participant.darkvisionRadiusCells !== nextPatch.darkvisionRadiusCells;
+
+      if (changed) {
         await ctx.db.patch(participant._id, nextPatch);
-      }),
+      }
+
+      return {
+        ...participant,
+        ...nextPatch,
+      };
+    }),
   );
 
-  return participants;
+  return patchedParticipants;
 }
 
 export function mergeDungeonLevelState(level, levelState) {

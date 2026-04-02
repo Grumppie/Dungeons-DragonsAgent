@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "convex:deploy": "convex deploy",
     "corpus:ingest": "node scripts/ingest-corpus.mjs",
+    "test:unit": "node --test \"tests/unit/*.test.mjs\"",
     "test:e2e": "playwright test --project=e2e",
     "test:e2e:headed": "playwright test --project=e2e --headed",
     "test:e2e:ui": "playwright test --project=e2e --ui",

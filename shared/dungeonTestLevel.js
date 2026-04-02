@@ -4,7 +4,7 @@ import {
   keyFor,
   paintPoints,
   paintRect,
-} from "./mapTemplates";
+} from "./mapTemplates.js";
 
 function carveRoom(layout, room) {
   paintRect(layout, room.x, room.y, room.x + room.width - 1, room.y + room.height - 1, {
