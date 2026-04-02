@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { buildTestDungeonLevel } from "../../shared/dungeonTestLevel.js";
 import {
   filterDungeonLevelForRuntime,
+  getCurrentRoom,
+  getLevelCell,
   mergeDungeonLevelState,
   recomputePartyVisibility,
   syncParticipantsToDungeonLevel,
@@ -208,9 +210,15 @@ test("mergeDungeonLevelState and filterDungeonLevelForRuntime preserve door and 
     visibleCells: new Set(["8:6", "28:7"]),
     revealedCells: new Set(["8:6", "28:7", "27:7"]),
   });
+  const openedDoorCell = getLevelCell(resolved, 8, 6);
+  const libraryRoom = getCurrentRoom(resolved, 28, 7);
 
   assert.equal(resolved.doors.find((door) => door.id === "door-antechamber-commons")?.state, "open");
   assert.equal(resolved.entities.find((entity) => entity.id === "loot-ledger")?.state, "looted");
+  assert.equal(openedDoorCell?.doorState, "open");
+  assert.equal(openedDoorCell?.walkable, true);
+  assert.equal(libraryRoom?.id, "room-library");
+  assert.equal(libraryRoom?.visited, true);
   assert.equal(runtimeMap.cellsByKey["8:6"].visibilityState, "visible");
   assert.equal(runtimeMap.cellsByKey["27:7"].visibilityState, "revealed");
   assert.equal(runtimeMap.entities.some((entity) => entity.id === "loot-ledger"), true);

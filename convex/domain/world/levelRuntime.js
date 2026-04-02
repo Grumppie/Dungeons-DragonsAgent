@@ -25,6 +25,10 @@ function buildCellIndex(cells = []) {
   return new Map((cells || []).map((cell) => [buildCellKey(cell.x, cell.y), cell]));
 }
 
+function buildRoomIndex(rooms = []) {
+  return new Map((rooms || []).map((room) => [room.id, room]));
+}
+
 function buildSpawnPosition(spawnPoint, seatIndex = 0) {
   const offset = seatIndex % 4;
   const rowOffset = Math.floor(seatIndex / 4);
@@ -233,7 +237,6 @@ export async function syncParticipantsToDungeonLevel(ctx, {
 }
 
 export function mergeDungeonLevelState(level, levelState) {
-  const cellIndex = buildCellIndex(level?.cells || []);
   const doorById = new Map((level?.doors || []).map((door) => [door.id, door]));
   const doorStates = buildDoorStateMap(levelState?.doorStatesById || []);
   const entityStates = buildEntityStateMap(levelState?.entityStatesById || []);
@@ -253,6 +256,13 @@ export function mergeDungeonLevelState(level, levelState) {
       lightLevel,
     };
   });
+  const cellIndex = buildCellIndex(cells);
+  const rooms = (level?.rooms || []).map((room) => ({
+    ...room,
+    visited: roomVisits.has(room.id),
+    visitedAt: roomVisits.get(room.id)?.visitedAt || null,
+  }));
+  const roomIndex = buildRoomIndex(rooms);
 
   return {
     kind: "dungeonLevel",
@@ -262,11 +272,8 @@ export function mergeDungeonLevelState(level, levelState) {
     height: level?.height || 0,
     cells,
     cellIndex,
-    rooms: (level?.rooms || []).map((room) => ({
-      ...room,
-      visited: roomVisits.has(room.id),
-      visitedAt: roomVisits.get(room.id)?.visitedAt || null,
-    })),
+    rooms,
+    roomIndex,
     corridors: level?.corridors || [],
     doors: (level?.doors || []).map((door) => ({
       ...door,
@@ -293,7 +300,7 @@ function computeParticipantFov(resolvedLevel, participant) {
   }
   const radius = Number(participant?.visionRadiusCells || 6);
   return computeFOV(originX, originY, radius, (x, y) => {
-    const cell = resolvedLevel.cells.find((entry) => entry.x === x && entry.y === y);
+    const cell = resolvedLevel.cellIndex?.get(buildCellKey(x, y));
     return !cell || cell.losBlocker || cell.blocked;
   });
 }
@@ -464,15 +471,20 @@ export function getAdjacentLevelEntities(resolvedLevel, x, y) {
 }
 
 export function getCurrentRoom(resolvedLevel, x, y) {
-  const cell = (resolvedLevel?.cells || []).find((entry) => entry.x === x && entry.y === y);
+  const cell = resolvedLevel?.cellIndex?.get(buildCellKey(x, y))
+    || (resolvedLevel?.cells || []).find((entry) => entry.x === x && entry.y === y);
   if (!cell?.roomId) {
     return null;
   }
-  return (resolvedLevel?.rooms || []).find((room) => room.id === cell.roomId) || null;
+  return resolvedLevel?.roomIndex?.get(cell.roomId)
+    || (resolvedLevel?.rooms || []).find((room) => room.id === cell.roomId)
+    || null;
 }
 
 export function getLevelCell(resolvedLevel, x, y) {
-  return (resolvedLevel?.cells || []).find((cell) => cell.x === x && cell.y === y) || null;
+  return resolvedLevel?.cellIndex?.get(buildCellKey(x, y))
+    || (resolvedLevel?.cells || []).find((cell) => cell.x === x && cell.y === y)
+    || null;
 }
 
 export function getLevelDoorAt(resolvedLevel, x, y) {
