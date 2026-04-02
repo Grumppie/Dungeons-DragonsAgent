@@ -1,6 +1,5 @@
 import React from "react";
 
-import { ActionTray } from "../combat/ActionTray";
 import { AudioBroadcastPlayer } from "../audio/AudioBroadcastPlayer";
 import {
   buildExchangePlaybackRequest,
@@ -8,8 +7,6 @@ import {
 } from "../audio/playbackSelectors";
 import { SelectionPopover } from "../map/SelectionPopover";
 import { SheetDrawer } from "../sheet/SheetDrawer";
-import { AvatarDock } from "./AvatarDock";
-import { PlayerStatsStrip } from "./PlayerStatsStrip";
 import { RightRailBoundary } from "./RightRailBoundary";
 import { RightRail } from "./RightRail";
 import { RuntimePlayfield } from "./RuntimePlayfield";
@@ -39,7 +36,8 @@ export function RuntimeShell({
   onIssueCombatPreview,
   onConfirmCombatPreview,
   onSubmitPrompt,
-  onMovePlayerToken,
+  onMovePlayerStep,
+  onInteractNearby,
   onMoveCombatantToCell,
 }) {
   const {
@@ -51,7 +49,6 @@ export function RuntimeShell({
   } = useRuntimeController({ session, adventure, sceneRuntime });
   const shellState = useRuntimeShellState();
   const dmStatus = session?.dmStatus || "idle";
-  const activeTranscript = sceneRuntime?.liveTranscript?.slice(-1)?.[0] || null;
 
   async function handleQuickPrompt({ content, promptMode = "ask", sourceKind, sourceId, sourceLabel }) {
     if (!content?.trim()) {
@@ -66,6 +63,41 @@ export function RuntimeShell({
       sourceId,
       sourceLabel,
     });
+  }
+
+  async function handleInteractNearby(entityId) {
+    const result = await onInteractNearby?.(entityId);
+    if (!result) {
+      return null;
+    }
+    if (result.code === "prompt") {
+      const verb =
+        result.promptMode === "speak"
+          ? `I speak to ${result.sourceLabel}.`
+          : result.promptMode === "loot"
+            ? `I search ${result.sourceLabel} for anything useful.`
+            : `I inspect ${result.sourceLabel} closely.`;
+      await handleQuickPrompt({
+        content: verb,
+        promptMode: result.promptMode,
+        sourceKind: result.sourceKind,
+        sourceId: result.sourceId,
+        sourceLabel: result.sourceLabel,
+      });
+    }
+    if (result.code === "choose" && result.options?.length) {
+      onSelectCell({
+        x: result.options[0].x,
+        y: result.options[0].y,
+        interactable: {
+          id: result.options[0].id,
+          label: result.options[0].label,
+          kind: result.options[0].type,
+          interactionModes: ["use"],
+        },
+      });
+    }
+    return result;
   }
 
   function playReply(message) {
@@ -89,7 +121,7 @@ export function RuntimeShell({
 
   return (
     <div className="runtime-shell runtime-shell-immersive" data-testid="runtime-shell-root">
-      <div className="runtime-main-grid">
+      <div className={`runtime-main-grid ${shellState.railCollapsed ? "chat-collapsed" : ""}`}>
         <div className="runtime-left-column">
           <RuntimePlayfield
             session={session}
@@ -97,7 +129,7 @@ export function RuntimeShell({
             controlledCombatant={controlledCombatant}
             combat={combat}
             activeScene={activeScene}
-            mapInstance={sceneRuntime?.mapInstance}
+            mapInstance={sceneRuntime?.map || sceneRuntime?.mapInstance}
             sceneContext={sceneRuntime?.sceneContext}
             sceneFacts={sceneFacts}
             sceneProgress={sceneRuntime?.sceneProgress}
@@ -106,77 +138,61 @@ export function RuntimeShell({
             onBoardViewChange={shellState.setBoardView}
             selectedCell={selectedCell}
             onSelectCell={onSelectCell}
-            onMovePlayerToken={onMovePlayerToken}
+            onMovePlayerStep={onMovePlayerStep}
+            onInteractNearby={handleInteractNearby}
             onMoveCombatantToCell={onMoveCombatantToCell}
             selectedCombatTarget={selectedCombatTarget}
             onSelectTarget={onSelectTarget}
             searchQuery={searchQuery}
             searchResults={searchResults}
             corpusSources={corpusSources}
-            activeTranscript={activeTranscript}
-            dmStatus={dmStatus}
-            speakerName={speakerName}
             busy={busy}
             setBusy={setBusy}
             setError={setError}
             onSearchQueryChange={onSearchQueryChange}
             onSearch={onSearch}
+            onPerformCombatAction={onPerformCombatAction}
+            onIssueCombatPreview={onIssueCombatPreview}
+            onConfirmCombatPreview={onConfirmCombatPreview}
+            onPreviewChange={shellState.setCombatPreview}
+            onOpenSheet={() => shellState.setSheetMode("sheet")}
           />
-
-          <div className="runtime-bottom-hud">
-            <AvatarDock
-              currentParticipant={currentParticipant}
-              controlledCombatant={controlledCombatant}
-              audioPaused={shellState.audioPaused}
-              onOpenSheet={() => shellState.setSheetMode("sheet")}
-              onOpenSpells={() => shellState.setSheetMode("spells")}
-              onOpenGear={() => shellState.setSheetMode("gear")}
-              onPauseAudio={shellState.pauseAudio}
-              onResumeAudio={shellState.resumeAudio}
-            />
-
-            <div className="runtime-bottom-main">
-              <ActionTray
-                combat={combat}
-                controlledCombatant={controlledCombatant}
-                selectedCombatTarget={selectedCombatTarget}
-                selectedCell={selectedCell}
-                onSelectTarget={onSelectTarget}
-                onPerformCombatAction={onPerformCombatAction}
-                onIssueCombatPreview={onIssueCombatPreview}
-                onConfirmCombatPreview={onConfirmCombatPreview}
-                onPreviewChange={shellState.setCombatPreview}
-                busy={busy}
-                onOpenSheet={() => shellState.setSheetMode("sheet")}
-              />
-              <PlayerStatsStrip controlledCombatant={controlledCombatant} />
-            </div>
-          </div>
         </div>
 
         <div className="runtime-right-column">
-          <RightRailBoundary
-            resetKey={`${session?._id || "no-session"}:${currentParticipant?._id || "no-participant"}:${shellState.channelView}`}
-          >
-            <RightRail
-              sessionId={session?._id}
-              currentParticipant={currentParticipant}
-              combat={combat}
-              sceneRuntime={sceneRuntime}
-              dmStatus={dmStatus}
-              busy={busy}
-              channelView={shellState.channelView}
-              audioPaused={shellState.audioPaused}
-              setBusy={setBusy}
-              setError={setError}
-              onChannelViewChange={shellState.setChannelView}
-              onSubmitPrompt={onSubmitPrompt}
-              onPauseAudio={shellState.pauseAudio}
-              onResumeAudio={shellState.resumeAudio}
-              onPlayReply={playReply}
-              onPlayExchange={playExchange}
-            />
-          </RightRailBoundary>
+          <div className="runtime-chat-toggle-row">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => shellState.setRailCollapsed(!shellState.railCollapsed)}
+            >
+              {shellState.railCollapsed ? "Open Chat" : "Hide Chat"}
+            </button>
+          </div>
+          {!shellState.railCollapsed ? (
+            <RightRailBoundary
+              resetKey={`${session?._id || "no-session"}:${currentParticipant?._id || "no-participant"}:${shellState.channelView}`}
+            >
+              <RightRail
+                sessionId={session?._id}
+                currentParticipant={currentParticipant}
+                combat={combat}
+                sceneRuntime={sceneRuntime}
+                dmStatus={dmStatus}
+                busy={busy}
+                channelView={shellState.channelView}
+                audioPaused={shellState.audioPaused}
+                setBusy={setBusy}
+                setError={setError}
+                onChannelViewChange={shellState.setChannelView}
+                onSubmitPrompt={onSubmitPrompt}
+                onPauseAudio={shellState.pauseAudio}
+                onResumeAudio={shellState.resumeAudio}
+                onPlayReply={playReply}
+                onPlayExchange={playExchange}
+              />
+            </RightRailBoundary>
+          ) : null}
         </div>
       </div>
 

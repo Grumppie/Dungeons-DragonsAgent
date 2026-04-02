@@ -159,7 +159,8 @@ export default function BetaLobbyApp() {
               onIssueCombatPreview={actions.handleIssueCombatPreview}
               onConfirmCombatPreview={actions.handleConfirmCombatPreview}
               onSubmitPrompt={actions.handleSubmitScenePrompt}
-              onMovePlayerToken={actions.handleMovePlayerToken}
+              onMovePlayerStep={actions.handleMovePlayerStep}
+              onInteractNearby={actions.handleInteractNearby}
               onMoveCombatantToCell={actions.handleMoveCombatantToCell}
             />
           )}

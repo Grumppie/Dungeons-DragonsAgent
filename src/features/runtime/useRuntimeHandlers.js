@@ -12,6 +12,8 @@ export function useRuntimeHandlers({
   searchCorpus,
   submitScenePrompt,
   movePlayerToken,
+  movePlayerStep,
+  interactNearby,
   respondToScenePrompt,
   sessionTitle,
   worldPrompt,
@@ -268,6 +270,45 @@ export function useRuntimeHandlers({
     }
   }
 
+  async function handleMovePlayerStep(direction) {
+    if (!session) {
+      return null;
+    }
+    setError("");
+    try {
+      return await movePlayerStep({
+        sessionId: session._id,
+        direction,
+      });
+    } catch (moveError) {
+      setError(String(moveError));
+      return null;
+    }
+  }
+
+  async function handleInteractNearby(entityId) {
+    if (!session) {
+      return null;
+    }
+    setBusy("scene:interact");
+    setError("");
+    try {
+      const result = await interactNearby({
+        sessionId: session._id,
+        entityId,
+      });
+      if (result?.blockerReason) {
+        setError(result.blockerReason);
+      }
+      return result;
+    } catch (interactionError) {
+      setError(String(interactionError));
+      return null;
+    } finally {
+      setBusy((current) => (current === "scene:interact" ? "" : current));
+    }
+  }
+
   return {
     handleCreateSession,
     handleJoinSession,
@@ -280,5 +321,7 @@ export function useRuntimeHandlers({
     handleSearchCorpus,
     handleSubmitScenePrompt,
     handleMovePlayerToken,
+    handleMovePlayerStep,
+    handleInteractNearby,
   };
 }

@@ -365,6 +365,9 @@ export function filterDungeonLevelForRuntime(resolvedLevel, {
     doors: (resolvedLevel.doors || []).filter((door) =>
       revealedSet.has(buildCellKey(door.x, door.y)),
     ),
+    levelTransitions: (resolvedLevel.levelTransitions || []).filter((entry) =>
+      revealedSet.has(buildCellKey(entry.x, entry.y)),
+    ),
     rooms: (resolvedLevel.rooms || []).filter((room) =>
       room.visited ||
       [...revealedSet].some((cellKey) => cellsByKey[cellKey]?.roomId === room.id),

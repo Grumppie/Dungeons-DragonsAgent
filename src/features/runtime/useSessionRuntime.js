@@ -27,6 +27,8 @@ export function useSessionRuntime() {
   const searchCorpus = useAction(api.corpusActions.search);
   const submitScenePrompt = useMutation(api.sceneRuntime.submitPlayerPrompt);
   const movePlayerToken = useMutation(api.sceneRuntime.movePlayerToken);
+  const movePlayerStep = useMutation(api.sceneRuntime.movePlayerStep);
+  const interactNearby = useMutation(api.sceneRuntime.interactNearby);
   const respondToScenePrompt = useAction(api.sceneRuntimeActions.respondToPrompt);
   const startAdventure = useAction(api.worldDirectorActions.startAdventureFromGraph);
   const updatePresence = useMutation(api.sessions.updatePresence);
@@ -111,6 +113,8 @@ export function useSessionRuntime() {
     searchCorpus,
     submitScenePrompt,
     movePlayerToken,
+    movePlayerStep,
+    interactNearby,
     respondToScenePrompt,
     sessionTitle,
     createCharacterName,

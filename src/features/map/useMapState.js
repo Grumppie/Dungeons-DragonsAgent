@@ -66,12 +66,21 @@ function getInteractableMarker(interactable) {
       return { icon: "x", label: "Hazard", tone: "hazard" };
     case "npc_anchor":
       return { icon: "@", label: "Talk", tone: "npc" };
+    case "enemy_group":
+      return { icon: "!", label: "Threat", tone: "hazard" };
+    case "lootable":
+      return { icon: "$", label: "Loot", tone: "object" };
+    case "transition":
+      return { icon: ">", label: "Exit", tone: "door" };
     default:
       return { icon: "*", label: "Point", tone: "object" };
   }
 }
 
 function getTerrainClass(templateCell) {
+  if (templateCell?.visibilityState === "hidden") {
+    return "hidden";
+  }
   const terrainKind = templateCell?.terrainKind || templateCell?.kind;
   if (terrainKind === TERRAIN_KINDS.DOORWAY && templateCell?.doorState === "open") {
     return "doorway-open";
@@ -102,6 +111,9 @@ function getTerrainClass(templateCell) {
 }
 
 function getTerrainGlyph(templateCell) {
+  if (templateCell?.visibilityState === "hidden") {
+    return "";
+  }
   const terrainKind = templateCell?.terrainKind || templateCell?.kind;
   switch (terrainKind) {
     case TERRAIN_KINDS.BUILDING:
@@ -123,6 +135,12 @@ function getTerrainGlyph(templateCell) {
     default:
       return "";
   }
+}
+
+function buildDungeonEntityMap(mapInstance) {
+  return new Map(
+    (mapInstance?.entities || []).map((entity) => [makeGridCellKey(entity.x, entity.y), entity]),
+  );
 }
 
 function buildObjectiveKeywords(activeScene) {
@@ -164,27 +182,37 @@ export function useMapState({
   speakerName,
 }) {
   return useMemo(() => {
+    const isDungeonLevel = mapInstance?.kind === "dungeonLevel";
     const fallbackLayout = buildSceneMapLayout(activeScene);
     const width = mapInstance?.width || DEFAULT_MAP_WIDTH;
     const height = mapInstance?.height || DEFAULT_MAP_HEIGHT;
     const mapCellsByKey = new Map(
-      (mapInstance?.cells || []).map((cell) => [makeGridCellKey(cell.x, cell.y), cell]),
+      (isDungeonLevel
+        ? Object.values(mapInstance?.cellsByKey || {})
+        : mapInstance?.cells || []
+      ).map((cell) => [makeGridCellKey(cell.x, cell.y), cell]),
     );
     const combatImpacts = buildCombatImpactIndex(combat?.events || []);
     const combatantMap = buildCombatantCellMap(combat?.combatants || []);
     const participantMap = buildParticipantCellMap(participants || [], currentParticipantId);
     const combatActive = combat?.encounter?.status === "active";
     const revealedInteractableIds = new Set(mapInstance?.revealedInteractableIds || []);
-    const interactables = (activeScene?.interactables || []).filter(
-      (item) => !item.hidden || revealedInteractableIds.has(item.id),
-    );
+    const interactables = isDungeonLevel
+      ? mapInstance?.entities || []
+      : (activeScene?.interactables || []).filter(
+          (item) => !item.hidden || revealedInteractableIds.has(item.id),
+        );
     const objectiveKeywords = buildObjectiveKeywords(activeScene);
-    const interactableMap = new Map(
-      interactables.map((item) => [makeGridCellKey(item.position.x, item.position.y), item]),
-    );
+    const interactableMap = isDungeonLevel
+      ? buildDungeonEntityMap(mapInstance)
+      : new Map(
+          interactables.map((item) => [makeGridCellKey(item.position.x, item.position.y), item]),
+        );
     const transitionUnlocked = Boolean(sceneProgress?.transitionUnlocked);
     const changedCells = new Set(mapInstance?.changedCells || []);
     const previewCells = new Set(combatPreview?.affectedCellKeys || []);
+    const revealedCellKeys = new Set(mapInstance?.revealedCellKeys || []);
+    const visibleCellKeys = new Set(mapInstance?.visibleCellKeys || []);
 
     const cells = Array.from({ length: width * height }, (_, index) => {
       const x = index % width;
@@ -203,7 +231,14 @@ export function useMapState({
         : null;
       const participant = participantMap.get(key);
       const interactable = interactableMap.get(key);
-      const templateCell = mapCellsByKey.get(key) || fallbackLayout.cells.get(key);
+      const templateCell = mapCellsByKey.get(key) || fallbackLayout.cells.get(key) || {
+        x,
+        y,
+        terrainKind: "unknown",
+        blocked: true,
+        walkable: false,
+        visibilityState: "hidden",
+      };
       const isSelected = selectedCell?.x === x && selectedCell?.y === y;
       const isTargeted = combatant?._id && combatant._id === selectedCombatTarget;
       const isPreviewAffected = previewCells.has(key);
@@ -216,10 +251,21 @@ export function useMapState({
       const objectiveLead = isObjectiveLead(interactable, objectiveKeywords);
       const boundaryCell = isBoundaryCell(x, y, width, height);
       const terrainGlyph = getTerrainGlyph(templateCell);
-      const isTransitionAnchor = Boolean(
-        mapInstance?.transitionAnchors?.some((anchor) => anchor.x === x && anchor.y === y),
-      );
+      const isTransitionAnchor = isDungeonLevel
+        ? Boolean(
+            (mapInstance?.levelTransitions || []).some((anchor) => anchor.x === x && anchor.y === y),
+          )
+        : Boolean(
+            mapInstance?.transitionAnchors?.some((anchor) => anchor.x === x && anchor.y === y),
+          );
       const isChanged = changedCells.has(key);
+      const fogState = !isDungeonLevel
+        ? "visible"
+        : visibleCellKeys.has(key)
+          ? "visible"
+          : revealedCellKeys.has(key)
+            ? "revealed"
+            : "hidden";
 
       return {
         x,
@@ -243,10 +289,15 @@ export function useMapState({
         isTransitionAnchor,
         transitionUnlocked,
         isChanged,
+        fogState,
+        isHidden: fogState === "hidden",
+        isVisible: fogState === "visible",
+        isRevealed: fogState === "revealed",
       };
     });
 
     return {
+      kind: mapInstance?.kind || "sceneMap",
       width,
       height,
       cells,

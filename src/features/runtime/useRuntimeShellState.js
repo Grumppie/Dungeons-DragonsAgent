@@ -13,6 +13,7 @@ export function useRuntimeShellState() {
   const [playRequest, setPlayRequest] = useState(null);
   const [controlRequest, setControlRequest] = useState(null);
   const [combatPreview, setCombatPreview] = useState(null);
+  const [railCollapsed, setRailCollapsed] = useState(false);
 
   function requestPlayback(request) {
     if (!request) {
@@ -77,10 +78,12 @@ export function useRuntimeShellState() {
     playRequest,
     controlRequest,
     combatPreview,
+    railCollapsed,
     setBoardView,
     setChannelView,
     setSheetMode,
     setCombatPreview,
+    setRailCollapsed,
     requestPlayback,
     pauseAudio,
     resumeAudio,
