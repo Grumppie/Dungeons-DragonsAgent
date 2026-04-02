@@ -1,5 +1,6 @@
 import { internal } from "../../_generated/api";
 import { seedCombatForScene } from "../../combat";
+import { persistDmReplyMessage } from "./messagePersistence";
 import { getMapCellByCoordinates, getSceneMapInstance } from "./mapInstances";
 import {
   getAdjacentLevelEntities,
@@ -72,6 +73,16 @@ function upsertRoomVisit(entries = [], roomId) {
     return entries;
   }
   return [...entries, { roomId, visitedAt: Date.now() }];
+}
+
+function buildRoomEntryNarration(room) {
+  if (!room) {
+    return "";
+  }
+  if (room.firstEntryNarration) {
+    return room.firstEntryNarration;
+  }
+  return `You enter ${room.title}. ${room.summary}`;
 }
 
 async function maybeTriggerEncounter(ctx, {
@@ -287,10 +298,32 @@ export async function moveParticipantStepForLevel(ctx, {
     updatedAt: Date.now(),
   });
 
+  const previousRoom = getCurrentRoom(
+    resolvedLevel,
+    Number(participant.sceneX ?? level.spawnPoint.x),
+    Number(participant.sceneY ?? level.spawnPoint.y),
+  );
   const room = getCurrentRoom(resolvedLevel, nextX, nextY);
-  if (room && !(levelState?.roomVisitStatesById || []).some((entry) => entry.roomId === room.id)) {
+  const enteringNewRoom =
+    room &&
+    previousRoom?.id !== room.id &&
+    !(levelState?.roomVisitStatesById || []).some((entry) => entry.roomId === room.id);
+  if (enteringNewRoom) {
     await patchDungeonLevelState(ctx, level._id, {
       roomVisitStatesById: upsertRoomVisit(levelState?.roomVisitStatesById || [], room.id),
+    });
+    await persistDmReplyMessage(ctx, {
+      sessionId,
+      runId: runtime.run._id,
+      sceneId: runtime.activeScene._id,
+      exchangeId: undefined,
+      targetParticipantId: undefined,
+      visibility: "party",
+      messageType: "narration",
+      sourceKind: "room_entry",
+      sourceId: room.id,
+      sourceLabel: room.title,
+      content: buildRoomEntryNarration(room),
     });
   }
 

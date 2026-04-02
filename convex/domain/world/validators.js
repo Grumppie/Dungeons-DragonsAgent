@@ -106,6 +106,7 @@ export const roomDescriptorValidator = v.object({
   key: v.string(),
   title: v.string(),
   summary: v.string(),
+  firstEntryNarration: v.optional(v.string()),
   x: v.number(),
   y: v.number(),
   width: v.number(),
