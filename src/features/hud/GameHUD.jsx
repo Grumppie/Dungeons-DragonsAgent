@@ -8,6 +8,13 @@ export function GameHUD({
   const conditions = controlledCombatant?.conditions?.length
     ? controlledCombatant.conditions.join(", ")
     : "Stable";
+  const currentRoom = sceneContext?.currentRoom?.title || "Unmapped Passage";
+  const nearbyEntityCount = sceneContext?.nearbyEntities?.length || 0;
+  const objective = activeScene?.objective || sceneContext?.scene?.objective || "Explore the current level.";
+  const objectiveWithContext =
+    nearbyEntityCount > 0
+      ? `${objective} Nearby activity: ${nearbyEntityCount} point${nearbyEntityCount === 1 ? "" : "s"} of interest.`
+      : objective;
 
   return (
     <section className="runtime-game-hud">
@@ -25,9 +32,13 @@ export function GameHUD({
         <span>Conditions</span>
         <strong>{conditions}</strong>
       </article>
+      <article>
+        <span>Location</span>
+        <strong>{currentRoom}</strong>
+      </article>
       <article className="wide">
         <span>Objective</span>
-        <strong>{activeScene?.objective || sceneContext?.scene?.objective || "Explore the current level."}</strong>
+        <strong>{objectiveWithContext}</strong>
       </article>
     </section>
   );

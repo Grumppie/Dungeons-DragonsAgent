@@ -1430,7 +1430,7 @@ button:disabled {
 
 .runtime-game-hud {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 180px)) minmax(280px, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 180px)) minmax(280px, 1fr);
   gap: 10px;
   padding: 12px;
   border-radius: 22px;
