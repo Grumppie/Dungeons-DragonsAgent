@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DND Agent: Godot Direction Feedback</title>
+  <meta
+    name="description"
+    content="A shareable vision page for the Godot re-foundation of DND Agent. Review the gameplay direction and leave structured feedback."
+  >
+  <style>
+    :root {
+      --panel: rgba(19, 22, 27, 0.84);
+      --panel-strong: rgba(15, 18, 22, 0.95);
+      --line: rgba(255, 255, 255, 0.1);
+      --line-strong: rgba(255, 205, 129, 0.3);
+      --text: #f5efe3;
+      --muted: #c7bcab;
+      --warm: #f4a949;
+      --warm-soft: #ffd595;
+      --teal: #6fc9bd;
+      --rose: #f16b7a;
+      --shadow: 0 20px 60px rgba(0, 0, 0, 0.38);
+      --radius-xl: 28px;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --content-width: 1180px;
+      --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+      --sans: "Aptos", "Segoe UI", "Trebuchet MS", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(241, 107, 122, 0.16), transparent 26%),
+        radial-gradient(circle at top right, rgba(111, 201, 189, 0.14), transparent 28%),
+        radial-gradient(circle at bottom center, rgba(244, 169, 73, 0.08), transparent 34%),
+        linear-gradient(180deg, #0f1114, #15181d 44%, #0d1013);
+      min-height: 100vh;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 38px 38px;
+      mask-image: radial-gradient(circle at center, black 40%, transparent 92%);
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      width: min(var(--content-width), calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 72px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 30px;
+      border: 1px solid var(--line-strong);
+      border-radius: 34px;
+      background:
+        linear-gradient(135deg, rgba(18, 21, 26, 0.92), rgba(22, 17, 13, 0.9)),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent);
+      box-shadow: var(--shadow);
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: auto -60px -70px auto;
+      width: 260px;
+      height: 260px;
+      background: radial-gradient(circle, rgba(244, 169, 73, 0.16), transparent 68%);
+      pointer-events: none;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 213, 149, 0.35);
+      background:
+        linear-gradient(145deg, rgba(244, 169, 73, 0.28), rgba(111, 201, 189, 0.08)),
+        #1a1d22;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--warm-soft);
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pill,
+    .ghost-link,
+    .primary-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      text-decoration: none;
+      font-size: 0.95rem;
+    }
+
+    .pill {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+    }
+
+    .ghost-link {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .primary-link {
+      color: #1a1207;
+      background: linear-gradient(135deg, var(--warm-soft), var(--warm));
+      border-color: rgba(255, 213, 149, 0.5);
+      font-weight: 700;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.22em;
+      font-size: 0.76rem;
+      color: var(--warm-soft);
+    }
+
+    h1,
+    h2,
+    h3 {
+      margin: 0;
+      font-family: var(--serif);
+      line-height: 0.95;
+      font-weight: 700;
+    }
+
+    h1 {
+      max-width: 12ch;
+      font-size: clamp(2.8rem, 8vw, 5.8rem);
+    }
+
+    h2 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+    }
+
+    h3 {
+      font-size: 1.25rem;
+      line-height: 1.05;
+    }
+
+    .hero-copy {
+      margin-top: 18px;
+      max-width: 58ch;
+      font-size: 1.05rem;
+      line-height: 1.75;
+      color: var(--muted);
+    }
+
+    .hero-cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 24px;
+    }
+
+    .mini-card {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+      min-height: 116px;
+    }
+
+    .mini-card strong {
+      display: block;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--warm-soft);
+    }
+
+    .mini-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 0.95rem;
+    }
+
+    .board-stage {
+      position: relative;
+      min-height: 540px;
+      padding: 26px;
+      border-radius: 30px;
+      border: 1px solid rgba(255, 213, 149, 0.2);
+      background:
+        radial-gradient(circle at top, rgba(111, 201, 189, 0.18), transparent 34%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.02)),
+        #11151a;
+      overflow: hidden;
+    }
+
+    .board-stage::before {
+      content: "";
+      position: absolute;
+      inset: 16px;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 42px 42px;
+      transform: perspective(840px) rotateX(54deg);
+      transform-origin: center top;
+      top: 118px;
+      height: 360px;
+      opacity: 0.95;
+    }
+
+    .board-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .board-badge {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .token,
+    .poi,
+    .path-node,
+    .signal-line,
+    .tooltip,
+    .rail-card {
+      position: absolute;
+      z-index: 1;
+    }
+
+    .token {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      color: #fdf8ee;
+      box-shadow: 0 18px 24px rgba(0, 0, 0, 0.34);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .token.party {
+      background: radial-gradient(circle at 30% 30%, #f6cf90, #d1841d 65%, #673403);
+    }
+
+    .token.npc {
+      background: radial-gradient(circle at 30% 30%, #8fdcc6, #2c8f7f 65%, #103f39);
+    }
+
+    .token.dm {
+      background: radial-gradient(circle at 30% 30%, #ffc0cb, #b24a60 68%, #511420);
+      width: 58px;
+      height: 58px;
+    }
+
+    .token.tiny {
+      width: 36px;
+      height: 36px;
+      font-size: 0.78rem;
+    }
+
+    .poi {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: linear-gradient(145deg, rgba(255, 213, 149, 0.9), rgba(244, 169, 73, 0.7));
+      box-shadow: 0 0 0 8px rgba(244, 169, 73, 0.12);
+    }
+
+    .path-node {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255, 213, 149, 0.78);
+      box-shadow: 0 0 16px rgba(255, 213, 149, 0.4);
+    }
+
+    .signal-line {
+      height: 2px;
+      transform-origin: left center;
+      background: linear-gradient(90deg, rgba(255, 213, 149, 0.7), rgba(255, 213, 149, 0.08));
+    }
+
+    .tooltip {
+      padding: 12px 14px;
+      max-width: 220px;
+      border-radius: 14px;
+      background: rgba(14, 17, 22, 0.94);
+      border: 1px solid rgba(255, 213, 149, 0.2);
+      box-shadow: 0 20px 34px rgba(0, 0, 0, 0.3);
+    }
+
+    .tooltip strong {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .tooltip span {
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 0.88rem;
+    }
+
+    .rail-card {
+      width: 220px;
+      padding: 16px;
+      border-radius: 20px;
+      background: rgba(14, 17, 22, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .rail-card p {
+      margin: 0 0 8px;
+      color: var(--warm-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      font-size: 0.72rem;
+    }
+
+    .rail-card strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 1.06rem;
+    }
+
+    .rail-card span {
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.92rem;
+    }
+
+    section.block {
+      margin-top: 30px;
+      padding: 28px;
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--line);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: end;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .section-copy {
+      max-width: 54ch;
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 1rem;
+    }
+
+    .mechanics-grid,
+    .principles-grid,
+    .feedback-grid,
+    .story-grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .mechanics-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .principles-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .story-grid {
+      grid-template-columns: 1.1fr 0.9fr;
+      align-items: start;
+    }
+
+    .feedback-grid {
+      grid-template-columns: 0.9fr 1.1fr;
+    }
+
+    .panel {
+      position: relative;
+      overflow: hidden;
+      min-height: 100%;
+      padding: 20px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--line);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01)),
+        var(--panel-strong);
+    }
+
+    .panel::after {
+      content: "";
+      position: absolute;
+      inset: auto -40px -40px auto;
+      width: 120px;
+      height: 120px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.05), transparent 70%);
+      pointer-events: none;
+    }
+
+    .panel-topline {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      color: var(--warm-soft);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 16px currentColor;
+    }
+
+    .panel p {
+      color: var(--muted);
+      line-height: 1.62;
+      margin: 12px 0 0;
+    }
+
+    .stack {
+      display: grid;
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .stack-item {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 14px;
+      align-items: start;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .stack-item strong {
+      font-size: 1rem;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .index {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: rgba(255, 213, 149, 0.12);
+      color: var(--warm-soft);
+      border: 1px solid rgba(255, 213, 149, 0.2);
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+    }
+
+    .timeline {
+      display: grid;
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .timeline-step {
+      position: relative;
+      padding: 16px 16px 16px 22px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .timeline-step::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 14px;
+      bottom: 14px;
+      width: 4px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--warm), var(--teal));
+    }
+
+    .timeline-step strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 1rem;
+    }
+
+    .timeline-step span {
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .mood-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .mood-chip {
+      padding: 12px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      color: var(--text);
+    }
+
+    .form-card {
+      padding: 22px;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 213, 149, 0.18);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02)),
+        #13171d;
+    }
+
+    .form-card h3 {
+      margin-bottom: 10px;
+    }
+
+    .form-card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    form {
+      display: grid;
+      gap: 14px;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    label {
+      display: grid;
+      gap: 8px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 14px 15px;
+      background: rgba(7, 9, 12, 0.56);
+      color: var(--text);
+      font: inherit;
+      transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: rgba(255, 213, 149, 0.6);
+      box-shadow: 0 0 0 3px rgba(255, 213, 149, 0.12);
+      transform: translateY(-1px);
+    }
+
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    .range-row {
+      display: grid;
+      gap: 10px;
+    }
+
+    .range-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    input[type="range"] {
+      padding: 0;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .check-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .check {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .check input {
+      width: auto;
+      margin: 0;
+      accent-color: var(--warm);
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      min-height: 46px;
+      padding: 0 16px;
+      font: inherit;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    button.primary {
+      color: #1c1407;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--warm-soft), var(--warm));
+      border-color: rgba(255, 213, 149, 0.5);
+    }
+
+    .helper-card {
+      padding: 22px;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(14, 17, 22, 0.94);
+      min-height: 100%;
+    }
+
+    .helper-card h3 {
+      margin-bottom: 12px;
+    }
+
+    .helper-card p,
+    .helper-card li {
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .helper-card ul {
+      margin: 14px 0 0;
+      padding-left: 18px;
+    }
+
+    .response-preview {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.84rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #f9f1e4;
+      min-height: 280px;
+    }
+
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 26px;
+      padding: 18px 4px 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .status {
+      color: var(--warm-soft);
+    }
+
+    @media (max-width: 1080px) {
+      .hero-grid,
+      .mechanics-grid,
+      .story-grid,
+      .feedback-grid,
+      .principles-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .board-stage {
+        min-height: 500px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .shell {
+        width: min(var(--content-width), calc(100% - 18px));
+        padding-top: 10px;
+      }
+
+      .hero,
+      section.block {
+        padding: 20px;
+        border-radius: 24px;
+      }
+
+      .hero-cards,
+      .field-grid,
+      .check-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar,
+      .section-head,
+      .form-actions,
+      .footer {
+        align-items: start;
+      }
+
+      .board-stage {
+        min-height: 560px;
+        padding: 18px;
+      }
+
+      .board-stage::before {
+        top: 156px;
+        height: 300px;
+      }
+
+      .rail-card {
+        width: 180px;
+      }
+
+      .token {
+        width: 54px;
+        height: 54px;
+      }
+
+      .tooltip {
+        max-width: 170px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">DQ</div>
+          <div>
+            <strong>DND Agent</strong><br>
+            Godot direction preview for friends and testers
+          </div>
+        </div>
+        <div class="top-actions">
+          <span class="pill">Desktop only</span>
+          <span class="pill">Godot + Convex</span>
+          <a class="ghost-link" href="#feedback">Leave Feedback</a>
+          <a class="primary-link" href="#first-minute">See The First Minute</a>
+        </div>
+      </div>
+
+      <div class="hero-grid">
+        <div>
+          <p class="eyebrow">Product Re-Foundation</p>
+          <h1>Stable adventure spine, dynamic moment-to-moment play.</h1>
+          <p class="hero-copy">
+            This project is moving away from a web-app-shaped runtime and toward a real desktop tactics game.
+            The new direction keeps D&amp;D flavor, party play, scene-driven exploration, and guided generative
+            reactivity, but presents it as a top-down Godot experience with a stronger game feel from the first minute.
+          </p>
+
+          <div class="hero-cards">
+            <article class="mini-card">
+              <strong>Explore</strong>
+              <p>Move through curated scenes, inspect clues, approach NPCs, and trigger localized DM reactions.</p>
+            </article>
+            <article class="mini-card">
+              <strong>Interpret</strong>
+              <p>The DM agent textures scenes and conversations, but the adventure still follows a stable scenario spine.</p>
+            </article>
+            <article class="mini-card">
+              <strong>Resolve</strong>
+              <p>Convex remains authoritative so the desktop client feels immediate without losing consistent state.</p>
+            </article>
+          </div>
+        </div>
+
+        <aside class="board-stage" aria-label="Visual concept for gameplay">
+          <div class="board-header">
+            <div>
+              <p class="eyebrow">Gameplay Snapshot</p>
+              <h3>Top-down scene with guided interaction</h3>
+            </div>
+            <div class="board-badge">Placeholder art, tactical readability first</div>
+          </div>
+
+          <div class="rail-card" style="top: 78px; right: 18px;">
+            <p>DM Feed</p>
+            <strong>The chapel doors groan open.</strong>
+            <span>You can question the groundskeeper, inspect the sigil, or push deeper into the crypt wing.</span>
+          </div>
+
+          <div class="rail-card" style="bottom: 24px; right: 26px;">
+            <p>Interaction Wheel</p>
+            <strong>Talk. Inspect. Advance.</strong>
+            <span>Scene actions stay readable and bounded instead of becoming a giant chat dashboard.</span>
+          </div>
+
+          <div class="token party" style="left: 76px; top: 252px;">P1</div>
+          <div class="token party tiny" style="left: 154px; top: 310px;">P2</div>
+          <div class="token npc" style="left: 286px; top: 214px;">N</div>
+          <div class="token dm tiny" style="left: 448px; top: 174px;">DM</div>
+
+          <div class="poi" style="left: 406px; top: 268px;"></div>
+          <div class="poi" style="left: 224px; top: 356px;"></div>
+          <div class="poi" style="left: 520px; top: 334px;"></div>
+
+          <div class="path-node" style="left: 124px; top: 292px;"></div>
+          <div class="path-node" style="left: 166px; top: 282px;"></div>
+          <div class="path-node" style="left: 208px; top: 270px;"></div>
+          <div class="path-node" style="left: 248px; top: 247px;"></div>
+
+          <div class="signal-line" style="left: 340px; top: 240px; width: 116px; transform: rotate(-12deg);"></div>
+          <div class="signal-line" style="left: 110px; top: 342px; width: 154px; transform: rotate(-18deg);"></div>
+
+          <div class="tooltip" style="left: 256px; top: 88px;">
+            <strong>NPC Pressure</strong>
+            <span>Approaching the groundskeeper reveals a clue and changes how the next chamber is framed.</span>
+          </div>
+
+          <div class="tooltip" style="left: 42px; bottom: 42px;">
+            <strong>Party Presence</strong>
+            <span>The game starts with the board and the scenario, not with a stack of setup panels.</span>
+          </div>
+        </aside>
+      </div>
+    </header>
+
+    <section class="block" id="mechanics">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Core Mechanics</p>
+          <h2>What this game is trying to be</h2>
+        </div>
+        <p class="section-copy">
+          The north star is a D&amp;D-inspired session game that feels immediately playable, visually legible,
+          and reliable enough to support repeatable scenarios with dynamic scene texture.
+        </p>
+      </div>
+
+      <div class="mechanics-grid">
+        <article class="panel">
+          <div class="panel-topline"><span class="dot" style="color: var(--warm);"></span>Stable Scenario Spine</div>
+          <h3>Curated world logic stays intact</h3>
+          <p>
+            The adventure arc, gating, clues, and transitions are authored enough to remain coherent.
+            The system is not trying to improvise an entire world from scratch every turn.
+          </p>
+          <div class="stack">
+            <div class="stack-item">
+              <div class="index">01</div>
+              <div>
+                <strong>Readable progression</strong>
+                <span>Friends should always understand what the current objective is and why it matters.</span>
+              </div>
+            </div>
+            <div class="stack-item">
+              <div class="index">02</div>
+              <div>
+                <strong>Bounded DM freedom</strong>
+                <span>The DM creates texture and reactions, not structural chaos.</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-topline"><span class="dot" style="color: var(--teal);"></span>Scene-Driven Exploration</div>
+          <h3>Movement and interaction create the pace</h3>
+          <p>
+            Exploration should feel looser than combat. Players click to move, approach points of interest,
+            inspect clues, talk to NPCs, and trigger grounded DM responses tied to the scene state.
+          </p>
+          <div class="legend-row">
+            <div class="legend-chip"><span class="legend-swatch" style="background: var(--warm);"></span>Investigate</div>
+            <div class="legend-chip"><span class="legend-swatch" style="background: var(--teal);"></span>Talk</div>
+            <div class="legend-chip"><span class="legend-swatch" style="background: var(--rose);"></span>Advance</div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-topline"><span class="dot" style="color: var(--rose);"></span>Game-First Presentation</div>
+          <h3>Less dashboard, more board</h3>
+          <p>
+            The move to Godot is explicitly about escaping a web-app feel. Information should surface through the
+            board, the scene, and small contextual overlays rather than tabs, forms, and admin-style panels.
+          </p>
+          <div class="mood-cloud">
+            <span class="mood-chip">Tactical</span>
+            <span class="mood-chip">Immediate</span>
+            <span class="mood-chip">Mysterious</span>
+            <span class="mood-chip">Party-based</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="block" id="first-minute">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">First 60 Seconds</p>
+          <h2>Already inside the adventure</h2>
+        </div>
+        <p class="section-copy">
+          The first minute should feel like presence, not configuration. The player should understand the mood,
+          their immediate options, and why the scene is interesting before they ever think about menus.
+        </p>
+      </div>
+
+      <div class="story-grid">
+        <article class="panel">
+          <div class="panel-topline"><span class="dot" style="color: var(--warm);"></span>Scene Flow</div>
+          <div class="timeline">
+            <div class="timeline-step">
+              <strong>1. Join the table</strong>
+              <span>Sign in, land in a live scenario, and skip the long web-style setup funnel.</span>
+            </div>
+            <div class="timeline-step">
+              <strong>2. Enter with tension already present</strong>
+              <span>The scene opens with mystery, danger, or pressure instead of an empty room and a generic prompt.</span>
+            </div>
+            <div class="timeline-step">
+              <strong>3. Move and inspect immediately</strong>
+              <span>Clicking the board should feel like exploring a tactical diorama, not filling out a form.</span>
+            </div>
+            <div class="timeline-step">
+              <strong>4. Trigger a response with consequence</strong>
+              <span>An NPC reply, clue discovery, or scene shift should happen fast enough to prove the game loop.</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-topline"><span class="dot" style="color: var(--teal);"></span>Reference DNA</div>
+          <h3>RuneScape adventure energy, Wesnoth readability, D&amp;D logic</h3>
+          <p>
+            The target is not a giant authored CRPG. It is a replayable tactical session system where stable scenario
+            structure combines with bounded generative reactions from the DM and NPC layer.
+          </p>
+          <div class="stack">
+            <div class="stack-item">
+              <div class="index">A</div>
+              <div>
+                <strong>Internal grid, soft visual grid</strong>
+                <span>Distance and range stay exact without forcing constant tabletop lines on screen.</span>
+              </div>
+            </div>
+            <div class="stack-item">
+              <div class="index">B</div>
+              <div>
+                <strong>Miniatures on a map first</strong>
+                <span>This is a deliberate scoping choice to reach a stronger game feel faster.</span>
+              </div>
+            </div>
+            <div class="stack-item">
+              <div class="index">C</div>
+              <div>
+                <strong>Text DM for MVP</strong>
+                <span>Scene reactions and NPC interactions matter more than voice or cinematic polish at first.</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="block" id="principles">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Build Principles</p>
+          <h2>What we are keeping and what we are changing</h2>
+        </div>
+        <p class="section-copy">
+          The plan keeps the reliable parts of the current stack and discards the parts that make the game feel like software instead of an adventure.
+        </p>
+      </div>
+
+      <div class="principles-grid">
+        <article class="panel">
+          <div class="panel-topline"><span class="dot" style="color: var(--warm);"></span>Keep</div>
+          <h3>Convex as the source of truth</h3>
+          <p>
+            The backend still owns sessions, scene state, DM output, NPC orchestration, and tactical state.
+            That consistency matters more after moving to a game client, not less.
+          </p>
+          <div class="stack">
+            <div class="stack-item">
+              <div class="index">1</div>
+              <div>
+                <strong>Reliable snapshots</strong>
+                <span>Godot should receive scene and player state that is ready to render.</span>
+              </div>
+            </div>
+            <div class="stack-item">
+              <div class="index">2</div>
+              <div>
+                <strong>Explicit commands</strong>
+                <span>Client actions should be clean verbs like move, interact, inspect, and advance.</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-topline"><span class="dot" style="color: var(--rose);"></span>Change</div>
+          <h3>The runtime stops behaving like a website</h3>
+          <p>
+            The new client should present context through the board, scene overlays, and fast interaction loops.
+            It should not ask the player to manage the world through web-shaped side panels.
+          </p>
+          <div class="stack">
+            <div class="stack-item">
+              <div class="index">1</div>
+              <div>
+                <strong>Browser auth bridge</strong>
+                <span>Identity belongs in the browser. Gameplay belongs in Godot.</span>
+              </div>
+            </div>
+            <div class="stack-item">
+              <div class="index">2</div>
+              <div>
+                <strong>One vertical slice first</strong>
+                <span>One polished explorable scenario matters more than broad feature parity.</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="block" id="feedback">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Feedback</p>
+          <h2>Tell us what feels exciting and what feels off</h2>
+        </div>
+        <p class="section-copy">
+          This page is meant to gather early direction feedback, not bug reports. The form below builds a reusable summary
+          you can copy, download, or submit as a GitHub issue when this page is hosted on GitHub Pages.
+        </p>
+      </div>
+
+      <div class="feedback-grid">
+        <article class="form-card">
+          <h3>Structured response</h3>
+          <p>Use this to react to the game direction, first-minute feel, and mechanic clarity.</p>
+
+          <form id="feedback-form">
+            <div class="field-grid">
+              <label>
+                Your name
+                <input type="text" name="name" placeholder="Optional">
+              </label>
+              <label>
+                Would you try this?
+                <select name="interest">
+                  <option value="Yes, definitely">Yes, definitely</option>
+                  <option value="Maybe, if the loop is strong">Maybe, if the loop is strong</option>
+                  <option value="Not yet convinced">Not yet convinced</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="field-grid">
+              <label>
+                Which part excites you most?
+                <select name="favorite">
+                  <option value="Scene-driven exploration">Scene-driven exploration</option>
+                  <option value="Tactical top-down board">Tactical top-down board</option>
+                  <option value="DM/NPC generative reactions">DM/NPC generative reactions</option>
+                  <option value="Replayable scenario structure">Replayable scenario structure</option>
+                </select>
+              </label>
+              <label>
+                Biggest concern
+                <select name="concern">
+                  <option value="The game might still feel too abstract">The game might still feel too abstract</option>
+                  <option value="The DM/AI layer may feel unreliable">The DM/AI layer may feel unreliable</option>
+                  <option value="The tactics may feel too slow">The tactics may feel too slow</option>
+                  <option value="I want clearer multiplayer identity">I want clearer multiplayer identity</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="range-row">
+              How strong is the "this feels like a real game" direction?
+              <div class="range-meta">
+                <span>Needs work</span>
+                <strong id="feel-score-label">8 / 10</strong>
+                <span>Very strong</span>
+              </div>
+              <input id="feel-score" type="range" name="feelScore" min="1" max="10" value="8">
+            </label>
+
+            <label class="range-row">
+              How clear are the mechanics from this page?
+              <div class="range-meta">
+                <span>Confusing</span>
+                <strong id="clarity-score-label">7 / 10</strong>
+                <span>Very clear</span>
+              </div>
+              <input id="clarity-score" type="range" name="clarityScore" min="1" max="10" value="7">
+            </label>
+
+            <label>
+              What should the first scenario feel like?
+              <textarea name="firstMinute" placeholder="Example: tense cathedral investigation with a suspicious caretaker and a clue that immediately changes the next room."></textarea>
+            </label>
+
+            <div class="range-row">
+              <span>Which three mood words fit best?</span>
+              <div class="check-grid">
+                <label class="check"><input type="checkbox" name="moods" value="Mysterious">Mysterious</label>
+                <label class="check"><input type="checkbox" name="moods" value="Tactical">Tactical</label>
+                <label class="check"><input type="checkbox" name="moods" value="Party-based">Party-based</label>
+                <label class="check"><input type="checkbox" name="moods" value="Dark-fantasy">Dark-fantasy</label>
+                <label class="check"><input type="checkbox" name="moods" value="Adventure-forward">Adventure-forward</label>
+                <label class="check"><input type="checkbox" name="moods" value="Boardgame-readable">Boardgame-readable</label>
+              </div>
+            </div>
+
+            <label>
+              What feels strongest right now?
+              <textarea name="strengths" placeholder="What would make you want to play this with friends?"></textarea>
+            </label>
+
+            <label>
+              What would you change first?
+              <textarea name="changes" placeholder="What feels weak, vague, too risky, or not fun enough?"></textarea>
+            </label>
+
+            <div class="form-actions">
+              <button class="primary" type="button" id="copy-feedback">Copy Feedback</button>
+              <button type="button" id="download-feedback">Download .md</button>
+              <button type="button" id="open-issue">Open GitHub Issue</button>
+            </div>
+          </form>
+        </article>
+
+        <aside class="helper-card">
+          <h3>Response preview</h3>
+          <p>
+            This preview updates as you type. On GitHub Pages, the issue button will try to open a prefilled issue in the
+            same repository. If issue creation is not available, you can still copy or download the response.
+          </p>
+
+          <div id="response-preview" class="response-preview"></div>
+
+          <ul>
+            <li>Best used for high-level reactions, confusion points, and taste feedback.</li>
+            <li>Useful even before there is a playable build, because it tests the product direction itself.</li>
+            <li>Works on a fully static host with no separate backend required.</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div>Built as a static GitHub Pages microsite for early direction feedback.</div>
+      <div class="status" id="pages-status">GitHub issue link will auto-detect when hosted on Pages.</div>
+    </footer>
+  </main>
+
+  <script>
+    const form = document.getElementById("feedback-form");
+    const preview = document.getElementById("response-preview");
+    const pagesStatus = document.getElementById("pages-status");
+    const feelScoreInput = document.getElementById("feel-score");
+    const clarityScoreInput = document.getElementById("clarity-score");
+    const feelScoreLabel = document.getElementById("feel-score-label");
+    const clarityScoreLabel = document.getElementById("clarity-score-label");
+
+    function getSelectedValues(name) {
+      return Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map((input) => input.value);
+    }
+
+    function getIssueBaseUrl() {
+      const host = window.location.hostname;
+      const parts = window.location.pathname.split("/").filter(Boolean);
+
+      if (!host.endsWith(".github.io") || parts.length === 0) {
+        return null;
+      }
+
+      const owner = host.replace(".github.io", "");
+      const repo = parts[0];
+      return `https://github.com/${owner}/${repo}/issues/new`;
+    }
+
+    function buildFeedbackMarkdown() {
+      const data = new FormData(form);
+      const name = (data.get("name") || "").trim() || "Anonymous";
+      const moods = getSelectedValues("moods");
+
+      return [
+        "# Godot Direction Feedback",
+        "",
+        `- Name: ${name}`,
+        `- Would try it: ${data.get("interest") || ""}`,
+        `- Most exciting part: ${data.get("favorite") || ""}`,
+        `- Biggest concern: ${data.get("concern") || ""}`,
+        `- Game-feel score: ${data.get("feelScore") || ""}/10`,
+        `- Mechanics clarity score: ${data.get("clarityScore") || ""}/10`,
+        `- Mood words: ${moods.length ? moods.join(", ") : "None selected"}`,
+        "",
+        "## First Scenario Feel",
+        (data.get("firstMinute") || "").trim() || "No response.",
+        "",
+        "## Strongest Elements",
+        (data.get("strengths") || "").trim() || "No response.",
+        "",
+        "## What Should Change First",
+        (data.get("changes") || "").trim() || "No response.",
+      ].join("\n");
+    }
+
+    function refreshPreview() {
+      feelScoreLabel.textContent = `${feelScoreInput.value} / 10`;
+      clarityScoreLabel.textContent = `${clarityScoreInput.value} / 10`;
+      preview.textContent = buildFeedbackMarkdown();
+    }
+
+    async function copyFeedback() {
+      const markdown = buildFeedbackMarkdown();
+      await navigator.clipboard.writeText(markdown);
+      document.getElementById("copy-feedback").textContent = "Copied";
+      window.setTimeout(() => {
+        document.getElementById("copy-feedback").textContent = "Copy Feedback";
+      }, 1400);
+    }
+
+    function downloadFeedback() {
+      const markdown = buildFeedbackMarkdown();
+      const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `godot-direction-feedback-${stamp}.md`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function openIssue() {
+      const baseUrl = getIssueBaseUrl();
+
+      if (!baseUrl) {
+        pagesStatus.textContent = "No GitHub Pages repository detected here. Use Copy or Download instead.";
+        return;
+      }
+
+      const title = encodeURIComponent("Feedback: Godot direction");
+      const body = encodeURIComponent(buildFeedbackMarkdown());
+      window.open(`${baseUrl}?title=${title}&body=${body}`, "_blank", "noopener,noreferrer");
+    }
+
+    form.addEventListener("input", refreshPreview);
+    document.getElementById("copy-feedback").addEventListener("click", copyFeedback);
+    document.getElementById("download-feedback").addEventListener("click", downloadFeedback);
+    document.getElementById("open-issue").addEventListener("click", openIssue);
+
+    const detectedIssueBaseUrl = getIssueBaseUrl();
+    if (detectedIssueBaseUrl) {
+      pagesStatus.textContent = `GitHub Pages detected. Feedback can open a prefilled issue in ${detectedIssueBaseUrl.replace("/issues/new", "")}.`;
+    }
+
+    refreshPreview();
+  </script>
+</body>
+</html>
