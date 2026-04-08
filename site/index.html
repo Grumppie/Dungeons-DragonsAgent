@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DND Agent — Design Document</title>
-  <meta name="description" content="Design document for DND Agent: a persistent spatial dungeon crawler with fog of war, WASD exploration, and AI-driven narration.">
+  <title>DND Agent — Godot Re-Foundation</title>
+  <meta name="description" content="Design document for the Godot re-foundation of DND Agent. A D&D-inspired desktop game with curated scenarios, bounded generative reactivity, and a game-native client.">
   <style>
     :root {
       --bg: #0e1117;
@@ -18,7 +18,6 @@
       --warm-soft: #ffd595;
       --teal: #6fc9bd;
       --rose: #f16b7a;
-      --fog: rgba(8, 10, 15, 0.88);
       --radius: 22px;
       --radius-sm: 14px;
       --max-w: 1140px;
@@ -34,8 +33,8 @@
       font-family: var(--sans);
       color: var(--text);
       background:
-        radial-gradient(ellipse at 20% 0%, rgba(244, 169, 73, 0.07), transparent 50%),
-        radial-gradient(ellipse at 80% 0%, rgba(111, 201, 189, 0.06), transparent 45%),
+        radial-gradient(ellipse at 20% 0%, rgba(244,169,73,0.07), transparent 50%),
+        radial-gradient(ellipse at 80% 0%, rgba(111,201,189,0.06), transparent 45%),
         var(--bg);
       min-height: 100vh;
       line-height: 1.6;
@@ -65,7 +64,7 @@
 
     /* ── Typography ── */
     h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1; }
-    h1 { font-size: clamp(2.6rem, 7vw, 4.8rem); }
+    h1 { font-size: clamp(2.6rem, 7vw, 4.8rem); max-width: 16ch; }
     h2 { font-size: clamp(1.8rem, 4.5vw, 2.8rem); }
     h3 { font-size: 1.15rem; line-height: 1.1; }
 
@@ -77,7 +76,7 @@
       margin-bottom: 12px;
     }
 
-    /* ── Header ── */
+    /* ── Masthead ── */
     .masthead {
       display: flex;
       flex-wrap: wrap;
@@ -114,7 +113,6 @@
     .nav-pills a, .nav-pills span {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
       height: 38px;
       padding: 0 14px;
       border-radius: 999px;
@@ -156,17 +154,33 @@
 
     .hero-split {
       display: grid;
-      grid-template-columns: 1.1fr 0.9fr;
+      grid-template-columns: 1.15fr 0.85fr;
       gap: 32px;
       align-items: center;
     }
 
-    .hero-body p {
+    .hero-body p.lede {
       margin-top: 18px;
-      max-width: 52ch;
+      max-width: 54ch;
       color: var(--dim);
       font-size: 1.05rem;
       line-height: 1.75;
+    }
+
+    .thesis {
+      margin-top: 20px;
+      padding: 16px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-warm);
+      background: rgba(244,169,73,0.06);
+    }
+
+    .thesis p {
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      font-style: italic;
+      color: var(--warm-soft);
+      line-height: 1.5;
     }
 
     .pillars {
@@ -198,26 +212,26 @@
       line-height: 1.5;
     }
 
-    /* ── Dungeon mockup ── */
-    .map-frame {
-      padding: 18px;
+    /* ── Board mockup ── */
+    .board-frame {
+      padding: 20px;
       border-radius: 26px;
       border: 1px solid rgba(255,213,149,0.15);
       background:
-        radial-gradient(circle at 35% 25%, rgba(244,169,73,0.06), transparent 28%),
+        radial-gradient(circle at 40% 25%, rgba(244,169,73,0.06), transparent 28%),
         #0a0d12;
     }
 
-    .map-label {
+    .board-label {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
-    .map-label h3 { font-size: 1rem; }
+    .board-label h3 { font-size: 1rem; }
 
-    .map-badge {
+    .board-badge {
       padding: 6px 10px;
       border-radius: 999px;
       background: rgba(255,255,255,0.04);
@@ -226,88 +240,99 @@
       font-size: 0.78rem;
     }
 
-    .grid-map {
-      display: grid;
-      grid-template-columns: repeat(16, 1fr);
-      border-radius: 18px;
-      overflow: hidden;
-      border: 1px solid rgba(255,255,255,0.04);
-    }
-
-    .c {
-      aspect-ratio: 1;
+    .board-surface {
       position: relative;
-      border: 1px solid rgba(255,255,255,0.015);
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.05);
+      overflow: hidden;
+      min-height: 320px;
+      background:
+        radial-gradient(circle at 72% 20%, rgba(244,169,73,0.1), transparent 22%),
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(22,26,32,0.96), rgba(16,19,24,0.96));
+      background-size: auto, 40px 40px, 40px 40px, auto;
     }
 
-    .c.w { background: rgba(46,40,32,0.92); border-color: rgba(70,60,42,0.25); }
-    .c.f { background: rgba(36,32,26,0.88); }
-    .c.cr { background: rgba(30,27,22,0.82); }
-    .c.d { background: rgba(100,75,42,0.5); border-color: rgba(120,90,50,0.25); }
-    .c.fog { background: var(--fog); border-color: transparent; }
-
-    .tk {
+    .board-surface::after {
+      content: "";
       position: absolute;
-      inset: 14%;
+      inset: 0;
+      background:
+        radial-gradient(circle at 18% 80%, rgba(255,213,149,0.06), transparent 22%),
+        radial-gradient(circle at 80% 75%, rgba(111,201,189,0.06), transparent 24%);
+      pointer-events: none;
+    }
+
+    .token, .board-note, .board-poi {
+      position: absolute;
+      z-index: 2;
+    }
+
+    .token {
+      width: 56px; height: 56px;
       border-radius: 50%;
-      display: grid;
-      place-items: center;
-      font-size: 0.6rem;
-      font-weight: 700;
-      color: #fdf8ee;
-      z-index: 2;
+      display: grid; place-items: center;
+      font-weight: 700; color: #fdf8ee;
+      font-size: 0.78rem;
+      box-shadow: 0 14px 20px rgba(0,0,0,0.3);
+      border: 2px solid rgba(255,255,255,0.1);
     }
 
-    .tk.p { background: radial-gradient(circle at 30% 30%, #f6cf90, #c47a18 70%); box-shadow: 0 0 10px rgba(244,169,73,0.35); }
-    .tk.n { background: radial-gradient(circle at 30% 30%, #8fdcc6, #2c8f7f 70%); box-shadow: 0 0 10px rgba(111,201,189,0.3); }
-    .tk.e { background: radial-gradient(circle at 30% 30%, #ffc0cb, #b24a60 70%); box-shadow: 0 0 10px rgba(241,107,122,0.3); }
+    .token.party { background: radial-gradient(circle at 30% 30%, #f6cf90, #c47a18 70%); }
+    .token.npc { background: radial-gradient(circle at 30% 30%, #8fdcc6, #2c8f7f 70%); }
+    .token.enemy { background: radial-gradient(circle at 30% 30%, #ffc0cb, #b24a60 70%); }
+    .token.sm { width: 42px; height: 42px; font-size: 0.7rem; }
 
-    .poi {
-      position: absolute;
-      inset: 28%;
-      border-radius: 3px;
-      background: linear-gradient(145deg, rgba(255,213,149,0.75), rgba(244,169,73,0.55));
-      box-shadow: 0 0 6px rgba(244,169,73,0.25);
-      z-index: 2;
+    .board-poi {
+      width: 16px; height: 16px;
+      border-radius: 5px;
+      background: linear-gradient(145deg, rgba(255,213,149,0.85), rgba(244,169,73,0.65));
+      box-shadow: 0 0 0 7px rgba(244,169,73,0.1);
     }
 
-    .map-callout {
-      position: absolute;
-      z-index: 3;
-      padding: 9px 12px;
-      border-radius: 12px;
+    .board-note {
+      max-width: 190px;
+      padding: 10px 13px;
+      border-radius: 13px;
       background: rgba(10,13,18,0.94);
       border: 1px solid rgba(255,255,255,0.07);
-      box-shadow: 0 12px 24px rgba(0,0,0,0.3);
-      max-width: 180px;
+      box-shadow: 0 14px 24px rgba(0,0,0,0.3);
     }
 
-    .map-callout strong { display: block; margin-bottom: 4px; font-size: 0.82rem; color: var(--text); }
-    .map-callout span { color: var(--dim); font-size: 0.78rem; line-height: 1.45; }
+    .board-note strong { display: block; margin-bottom: 4px; font-size: 0.84rem; }
+    .board-note span { color: var(--dim); font-size: 0.8rem; line-height: 1.45; }
 
-    .map-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
+    .board-foot {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
     }
 
-    .legend-tag {
+    .step {
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.025);
+    }
+
+    .step-num {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 7px 10px;
+      justify-content: center;
+      width: 28px; height: 28px;
       border-radius: 999px;
-      background: rgba(255,255,255,0.025);
-      border: 1px solid rgba(255,255,255,0.05);
-      font-size: 0.8rem;
-      color: var(--dim);
+      background: rgba(255,213,149,0.12);
+      border: 1px solid rgba(255,213,149,0.2);
+      color: var(--warm-soft);
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 8px;
     }
 
-    .swatch {
-      width: 10px; height: 10px;
-      border-radius: 999px;
-    }
+    .step strong { display: block; margin-bottom: 6px; font-size: 0.92rem; }
+    .step span { color: var(--dim); font-size: 0.86rem; line-height: 1.5; }
 
     /* ── Sections ── */
     section {
@@ -335,10 +360,9 @@
       line-height: 1.7;
     }
 
-    /* ── Card grids ── */
+    /* ── Cards ── */
     .g2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
     .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-    .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 
     .card {
       padding: 20px;
@@ -376,12 +400,7 @@
       box-shadow: 0 0 12px currentColor;
     }
 
-    .card p {
-      margin-top: 8px;
-      color: var(--dim);
-      font-size: 0.92rem;
-      line-height: 1.6;
-    }
+    .card p { margin-top: 8px; color: var(--dim); font-size: 0.92rem; line-height: 1.6; }
 
     .card ul {
       list-style: none;
@@ -403,79 +422,52 @@
 
     .card li strong { color: var(--text); }
 
-    .key {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 26px; height: 24px;
-      padding: 0 7px;
-      border-radius: 7px;
-      background: rgba(255,213,149,0.1);
-      border: 1px solid rgba(255,213,149,0.18);
-      color: var(--warm-soft);
-      font-family: var(--mono);
-      font-size: 0.74rem;
-      font-weight: 700;
-      margin-right: 5px;
+    /* ── Roadmap ── */
+    .phase-rail {
+      display: grid;
+      gap: 14px;
     }
 
-    /* ── Roadmap ── */
     .phase {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: 16px;
+      align-items: start;
       padding: 18px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--line);
-      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.008)), var(--surface-strong);
-      position: relative;
+      background: linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.005)), var(--surface-strong);
     }
 
-    .phase::before {
-      content: "";
-      position: absolute;
-      left: 0; top: 16px; bottom: 16px;
-      width: 3px;
-      border-radius: 999px;
-    }
-
-    .phase:nth-child(1)::before { background: var(--warm); }
-    .phase:nth-child(2)::before { background: var(--teal); }
-    .phase:nth-child(3)::before { background: var(--rose); }
-    .phase:nth-child(4)::before { background: var(--warm-soft); }
-
-    .phase-num {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 30px; height: 30px;
-      border-radius: 9px;
-      background: rgba(255,213,149,0.08);
-      border: 1px solid rgba(255,213,149,0.15);
+    .phase-marker {
+      width: 54px; height: 54px;
+      border-radius: 16px;
+      display: grid; place-items: center;
+      font-weight: 700; font-size: 1.1rem;
       color: var(--warm-soft);
-      font-weight: 700;
-      font-size: 0.84rem;
-      margin-bottom: 10px;
+      border: 1px solid rgba(255,213,149,0.15);
+      background: rgba(255,213,149,0.06);
     }
 
-    .phase h3 { margin-bottom: 8px; font-size: 1.05rem; }
-    .phase p { color: var(--dim); font-size: 0.88rem; line-height: 1.5; margin: 0; }
+    .phase h3 { margin-bottom: 6px; font-size: 1.08rem; }
+    .phase p { color: var(--dim); font-size: 0.9rem; line-height: 1.55; margin: 0 0 10px; }
 
-    .phase ul {
-      list-style: none;
-      padding: 0;
-      margin: 10px 0 0;
-      display: grid;
-      gap: 4px;
+    .phase-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
-    .phase li {
-      padding: 7px 9px;
+    .phase-chip {
+      padding: 6px 10px;
       border-radius: 8px;
-      background: rgba(255,255,255,0.015);
-      border: 1px solid rgba(255,255,255,0.04);
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.05);
       font-size: 0.82rem;
       color: var(--dim);
     }
 
-    /* ── Feedback form ── */
+    /* ── Feedback ── */
     .feedback-split {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -491,21 +483,11 @@
 
     .form-panel h3 { margin-bottom: 8px; }
     .form-panel > p { margin-bottom: 16px; color: var(--dim); font-size: 0.92rem; }
-
     form { display: grid; gap: 12px; }
 
-    .row2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
-    label {
-      display: grid;
-      gap: 6px;
-      font-size: 0.88rem;
-      color: var(--dim);
-    }
+    label { display: grid; gap: 6px; font-size: 0.88rem; color: var(--dim); }
 
     input, select, textarea {
       width: 100%;
@@ -541,11 +523,7 @@
       box-shadow: none; accent-color: var(--warm);
     }
 
-    .check-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
+    .check-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     .chk {
       display: flex;
@@ -560,12 +538,7 @@
 
     .chk input { width: auto; margin: 0; accent-color: var(--warm); }
 
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 4px;
-    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 
     button {
       cursor: pointer;
@@ -589,16 +562,10 @@
       border-color: rgba(255,213,149,0.45);
     }
 
-    .status-msg {
-      margin-top: 6px;
-      font-size: 0.84rem;
-      min-height: 1.2em;
-    }
-
+    .status-msg { margin-top: 6px; font-size: 0.84rem; min-height: 1.2em; }
     .status-msg.ok { color: var(--teal); }
     .status-msg.err { color: var(--rose); }
 
-    /* ── Preview ── */
     .preview-panel {
       padding: 22px;
       border-radius: 20px;
@@ -622,23 +589,8 @@
       min-height: 240px;
     }
 
-    .preview-panel ul {
-      margin: 14px 0 0;
-      padding-left: 16px;
-    }
-
-    .preview-panel li {
-      color: var(--dim);
-      font-size: 0.86rem;
-      line-height: 1.6;
-    }
-
-    .alt-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
-    }
+    .preview-panel ul { margin: 14px 0 0; padding-left: 16px; }
+    .preview-panel li { color: var(--dim); font-size: 0.86rem; line-height: 1.6; }
 
     /* ── Footer ── */
     footer {
@@ -657,13 +609,15 @@
     /* ── Responsive ── */
     @media (max-width: 1080px) {
       .hero-split, .g2, .feedback-split { grid-template-columns: 1fr; }
-      .g3, .g4 { grid-template-columns: 1fr 1fr; }
+      .g3 { grid-template-columns: 1fr 1fr; }
+      .board-foot { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 680px) {
       .page { width: calc(100% - 16px); padding-top: 12px; }
       .hero, section { padding: 18px; border-radius: 18px; }
-      .pillars, .row2, .check-row, .g3, .g4 { grid-template-columns: 1fr; }
+      .pillars, .row2, .check-row, .g3 { grid-template-columns: 1fr; }
+      .phase { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -674,14 +628,14 @@
   <nav class="masthead">
     <div class="logo">
       <div class="logo-mark">DA</div>
-      <div><strong>DND Agent</strong><br>Design document</div>
+      <div><strong>DND Agent</strong><br>Godot re-foundation</div>
     </div>
     <div class="nav-pills">
-      <span>React + Convex</span>
-      <span>HTML5 Canvas</span>
-      <a href="#world">World</a>
-      <a href="#combat">Combat</a>
-      <a href="#roadmap">Roadmap</a>
+      <span>Desktop only</span>
+      <span>Godot + Convex</span>
+      <a href="#architecture">Architecture</a>
+      <a href="#gameplay">Gameplay</a>
+      <a href="#phases">Phases</a>
       <a class="cta" href="#feedback">Give Feedback</a>
     </div>
   </nav>
@@ -690,274 +644,432 @@
   <header class="hero">
     <div class="hero-split">
       <div class="hero-body">
-        <p class="eyebrow">Design Direction</p>
-        <h1>A dungeon you walk through.</h1>
-        <p>
-          DND Agent is a multiplayer dungeon crawler where a party explores procedurally generated levels,
-          fights in-place on the map, and interacts with an AI dungeon master that narrates the world around them.
-          Movement is WASD. Vision is fog of war. The dungeon is the interface.
+        <p class="eyebrow">Product Re-Foundation</p>
+        <h1>Stable adventure spine, dynamic moment-to-moment play.</h1>
+        <p class="lede">
+          This project is moving away from a web-app-shaped runtime and toward a real desktop game.
+          Godot replaces the React client entirely. Convex stays as the source of truth.
+          The goal is a D&amp;D-flavored, replayable, game-like system where curated scenarios
+          stay reliable and interactions feel fresh through bounded generative reactivity.
         </p>
+
+        <div class="thesis">
+          <p>A D&amp;D-inspired desktop game where curated scenarios stay structurally reliable,
+          but each run feels fresh through bounded generative scenes, NPC reactions, and scene transitions.</p>
+        </div>
+
         <div class="pillars">
           <div class="pillar">
             <strong>Explore</strong>
-            <span>WASD through a canvas map. Camera follows the party. Rooms reveal as you enter.</span>
+            <span>Move through curated scenes, inspect clues, approach NPCs, and trigger localized DM reactions.</span>
           </div>
           <div class="pillar">
-            <strong>See</strong>
-            <span>Fog of war from shared party vision. Darkvision extends your reach into the dark.</span>
+            <strong>Interpret</strong>
+            <span>The DM agent textures scenes and conversations, but the adventure follows a stable scenario spine.</span>
           </div>
           <div class="pillar">
-            <strong>Fight</strong>
-            <span>Combat happens where you are. No scene switch. Position on the map is the tactic.</span>
+            <strong>Resolve</strong>
+            <span>Convex stays authoritative so the desktop client feels immediate without losing consistent state.</span>
           </div>
         </div>
       </div>
 
-      <aside class="map-frame" aria-label="Dungeon concept map">
-        <div class="map-label">
-          <h3>Dungeon snapshot</h3>
-          <div class="map-badge">Concept</div>
+      <!-- Board concept -->
+      <aside class="board-frame" aria-label="Gameplay concept">
+        <div class="board-label">
+          <h3>Top-down board concept</h3>
+          <div class="board-badge">Placeholder art, readability first</div>
         </div>
-        <div style="position:relative;">
-          <div class="grid-map">
-            <!-- 10 rows x 16 cols -->
-            <div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div>
-            <div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c w"></div><div class="c w"></div><div class="c w"></div><div class="c w"></div><div class="c w"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div>
-            <div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c w"></div><div class="c f"></div><div class="c f"></div><div class="c f"></div><div class="c w"></div><div class="c fog"></div><div class="c fog"></div><div class="c w"></div><div class="c w"></div><div class="c w"></div><div class="c w"></div><div class="c w"></div><div class="c fog"></div>
-            <div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c w"></div><div class="c f"><div class="tk p">P1</div></div><div class="c f"></div><div class="c f"><div class="poi"></div></div><div class="c d"></div><div class="c cr"></div><div class="c cr"></div><div class="c w"></div><div class="c f"></div><div class="c f"></div><div class="c f"></div><div class="c w"></div><div class="c fog"></div>
-            <div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c w"></div><div class="c f"></div><div class="c f"><div class="tk p">P2</div></div><div class="c f"></div><div class="c w"></div><div class="c fog"></div><div class="c fog"></div><div class="c w"></div><div class="c f"><div class="tk n">?</div></div><div class="c f"></div><div class="c f"></div><div class="c w"></div><div class="c fog"></div>
-            <div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c w"></div><div class="c w"></div><div class="c d"></div><div class="c w"></div><div class="c w"></div><div class="c fog"></div><div class="c fog"></div><div class="c w"></div><div class="c f"></div><div class="c f"><div class="tk e">E</div></div><div class="c f"></div><div class="c w"></div><div class="c fog"></div>
-            <div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c cr"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c w"></div><div class="c w"></div><div class="c w"></div><div class="c w"></div><div class="c w"></div><div class="c fog"></div>
-            <div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c cr"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div>
-            <div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div>
-            <div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div><div class="c fog"></div>
+
+        <div class="board-surface">
+          <div class="board-note" style="top:14px; right:14px;">
+            <strong>DM Context</strong>
+            <span>The chapel doors groan open. You can question the groundskeeper, inspect the sigil, or push deeper.</span>
           </div>
-          <div class="map-callout" style="top:8px;right:8px;">
-            <strong>Fog of War</strong>
-            <span>Only tiles in the party's combined vision are revealed.</span>
+
+          <div class="board-note" style="left:14px; bottom:14px;">
+            <strong>Game-first feel</strong>
+            <span>You start inside the scene with visible choices instead of managing stacked UI panels.</span>
           </div>
-          <div class="map-callout" style="bottom:8px;left:8px;">
-            <strong>BSP Rooms</strong>
-            <span>Procedurally carved and connected by corridors.</span>
-          </div>
+
+          <div class="token party" style="left:60px; top:130px;">P1</div>
+          <div class="token party sm" style="left:130px; top:185px;">P2</div>
+          <div class="token npc" style="left:250px; top:115px;">NPC</div>
+          <div class="token enemy sm" style="right:80px; bottom:90px;">E1</div>
+
+          <div class="board-poi" style="left:350px; top:170px;"></div>
+          <div class="board-poi" style="left:200px; top:235px;"></div>
         </div>
-        <div class="map-legend">
-          <div class="legend-tag"><span class="swatch" style="background:linear-gradient(135deg,#f6cf90,#c47a18);"></span>Party</div>
-          <div class="legend-tag"><span class="swatch" style="background:linear-gradient(135deg,#8fdcc6,#2c8f7f);"></span>NPC</div>
-          <div class="legend-tag"><span class="swatch" style="background:linear-gradient(135deg,#ffc0cb,#b24a60);"></span>Enemy</div>
-          <div class="legend-tag"><span class="swatch" style="background:var(--fog);"></span>Fog</div>
-          <div class="legend-tag"><span class="swatch" style="background:linear-gradient(135deg,rgba(255,213,149,0.75),rgba(244,169,73,0.55));"></span>Interact</div>
+
+        <div class="board-foot">
+          <div class="step">
+            <div class="step-num">01</div>
+            <strong>Move on the board</strong>
+            <span>Click-to-move keeps exploration spatial and readable.</span>
+          </div>
+          <div class="step">
+            <div class="step-num">02</div>
+            <strong>Approach pressure points</strong>
+            <span>NPCs, clues, and interactables signal where something interesting can happen.</span>
+          </div>
+          <div class="step">
+            <div class="step-num">03</div>
+            <strong>Choose one clear action</strong>
+            <span>Talk, inspect, or advance. Contextual verbs, not a dashboard of systems.</span>
+          </div>
         </div>
       </aside>
     </div>
   </header>
 
-  <!-- ═══ The World ═══ -->
-  <section id="world">
-    <div class="sec-head">
-      <div>
-        <p class="eyebrow">The World</p>
-        <h2>A persistent spatial dungeon</h2>
-      </div>
-      <p class="sec-intro">
-        One continuous world rendered on HTML5 Canvas. You walk through it, the camera follows,
-        and you see only what the party can see.
-      </p>
-    </div>
-    <div class="g2">
-      <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--warm)"></span>Canvas Rendering</div>
-        <h3>Full map on a single canvas surface</h3>
-        <p>Walls, floors, doors, corridors, tokens, and fog are all painted on one HTML5 Canvas. No DOM nodes per tile. The camera viewport scrolls smoothly to follow the party.</p>
-        <ul>
-          <li><strong>Tile painting</strong> &mdash; each cell type has distinct rendering</li>
-          <li><strong>Token layer</strong> &mdash; party, NPCs, and enemies drawn above the map</li>
-          <li><strong>Camera follow</strong> &mdash; viewport tracks party position with smooth lerp</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--teal)"></span>Fog of War</div>
-        <h3>Shared party vision with darkvision</h3>
-        <p>Every party member contributes a field-of-view radius. The union of all members' FOV determines what the party can see. Darkvision extends individual range. Visited tiles dim but stay revealed.</p>
-        <ul>
-          <li><strong>Union FOV</strong> &mdash; combined sight of the whole party</li>
-          <li><strong>Darkvision</strong> &mdash; races with darkvision see further</li>
-          <li><strong>Memory</strong> &mdash; explored areas stay dimly visible</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--rose)"></span>WASD Movement</div>
-        <h3>Step through the dungeon with your keyboard</h3>
-        <p>Grid-based step movement. Doors auto-open when you walk adjacent. The camera tracks so you always see what's ahead of you.</p>
-        <ul>
-          <li><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> step on the grid</li>
-          <li><span class="key">E</span> interact with nearby things</li>
-          <li>Doors open on proximity</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--warm-soft)"></span>Procedural Dungeon</div>
-        <h3>BSP generation with room templates</h3>
-        <p>Levels are generated using binary space partitioning. Rooms are carved from curated templates, connected by corridors, and populated with encounters and interactables.</p>
-        <ul>
-          <li><strong>BSP split</strong> &mdash; recursive space division, rooms in leaf nodes</li>
-          <li><strong>Templates</strong> &mdash; curated shapes and contents per room type</li>
-          <li><strong>Corridors</strong> &mdash; connecting paths carved between rooms</li>
-        </ul>
-      </article>
-    </div>
-  </section>
-
-  <!-- ═══ Combat & Interaction ═══ -->
-  <section id="combat">
-    <div class="sec-head">
-      <div>
-        <p class="eyebrow">Combat & Interaction</p>
-        <h2>Fight where you stand, talk to who's near</h2>
-      </div>
-      <p class="sec-intro">
-        Combat starts when enemies are encountered and plays out on the same map.
-        NPC interaction is proximity-based. The DM narrates in context.
-      </p>
-    </div>
-    <div class="g3">
-      <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--rose)"></span>In-Place Combat</div>
-        <h3>No scene transitions</h3>
-        <p>Initiative rolls happen where you are. Turns play out on the dungeon tiles. Positioning, cover, and distance are real because the dungeon is the battlemap.</p>
-      </article>
-      <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--warm)"></span>Spatial Abilities</div>
-        <h3>Drag to cast, position to hit</h3>
-        <p>Spell targeting uses the map grid. Area-of-effect previews show which tiles are hit before you commit. Weapon readiness icons show range. A 3D dice roller resolves visually.</p>
-      </article>
-      <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--teal)"></span>Proximity Interaction</div>
-        <h3>E-key for context, text for dialogue</h3>
-        <p>Press <span class="key">E</span> near an NPC or object. NPC dialogue uses text input. The DM agent narrates room entries and responds to what you do.</p>
-      </article>
-    </div>
-  </section>
-
-  <!-- ═══ UI ═══ -->
-  <section id="ui">
-    <div class="sec-head">
-      <div>
-        <p class="eyebrow">Interface</p>
-        <h2>The dungeon is the UI</h2>
-      </div>
-      <p class="sec-intro">
-        Minimal chrome. The map dominates. Context surfaces through overlays, not permanent panels.
-      </p>
-    </div>
-    <div class="g3">
-      <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--warm)"></span>Collapsible Chat</div>
-        <h3>Panel slides away</h3>
-        <p>Chat and DM narration collapse to a thin rail or hide entirely. Opens when there's something to read, out of the way when you're exploring.</p>
-      </article>
-      <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--teal)"></span>HUD Overlay</div>
-        <h3>Context on the canvas</h3>
-        <p>Room names, narration snippets, and interaction prompts appear as overlays on the map. No separate panel for basic context.</p>
-      </article>
-      <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--rose)"></span>Game-First Feel</div>
-        <h3>Less dashboard, more dungeon</h3>
-        <p>No permanent side panels. No tab navigation. Information comes from the world, not from admin-style UI.</p>
-      </article>
-    </div>
-  </section>
-
   <!-- ═══ Architecture ═══ -->
-  <section id="stack">
+  <section id="architecture">
     <div class="sec-head">
       <div>
         <p class="eyebrow">Architecture</p>
-        <h2>How it's built</h2>
+        <h2>How the product is built</h2>
       </div>
       <p class="sec-intro">
-        Convex-authoritative backend. React frontend. Canvas rendering. Clerk auth.
+        Godot owns the player experience. Convex owns the truth.
+        A browser auth bridge handles identity. A contract layer shapes data for the game client.
       </p>
     </div>
-    <div class="g3">
+
+    <div class="g2">
       <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--warm)"></span>Convex Backend</div>
-        <h3>Authoritative state</h3>
-        <p>Sessions, combat state, dungeon data, and DM output live in Convex. Mutations own state transitions. Queries push realtime state. Actions call LLM and TTS providers.</p>
+        <div class="card-tag"><span class="dot" style="color:var(--warm)"></span>Godot Client</div>
+        <h3>Full desktop game client</h3>
+        <p>Godot is responsible for all player-facing experience: top-down 2D board, camera, movement, input, HUD, menus, scene transitions, DM text presentation, and later tactical combat presentation.</p>
+        <ul>
+          <li><strong>Not a UI port</strong> &mdash; this is a re-foundation, not a screen-by-screen translation of React</li>
+          <li><strong>Game-native interaction</strong> &mdash; click-to-move, contextual verbs, spatial awareness</li>
+          <li><strong>Consumes snapshots</strong> &mdash; receives ready-to-render state from the backend</li>
+        </ul>
       </article>
+
       <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--teal)"></span>React + Canvas</div>
-        <h3>Rendering layer</h3>
-        <p>React manages UI components and lifecycle. The dungeon map renders on HTML5 Canvas for performance. Overlays and panels are React components layered on top.</p>
+        <div class="card-tag"><span class="dot" style="color:var(--teal)"></span>Convex Backend</div>
+        <h3>Source of truth for everything</h3>
+        <p>Sessions, world state, scene state, party state, combat state, NPC/dialogue systems, DM feed, content orchestration, and persistence all live in Convex.</p>
+        <ul>
+          <li><strong>Mutations</strong> own all authoritative state transitions</li>
+          <li><strong>Queries</strong> push realtime state to the client</li>
+          <li><strong>Actions</strong> call LLM, TTS, and retrieval providers</li>
+        </ul>
       </article>
+
       <article class="card">
-        <div class="card-tag"><span class="dot" style="color:var(--rose)"></span>AI Layer</div>
-        <h3>DM narration and NPC dialogue</h3>
-        <p>The DM agent textures scenes and conversations with bounded generative reactions. RAG grounds rules answers. The engine remains the source of truth for mechanics.</p>
+        <div class="card-tag"><span class="dot" style="color:var(--rose)"></span>Browser Auth Bridge</div>
+        <h3>Identity in the browser, gameplay in Godot</h3>
+        <p>
+          Godot opens the user's default browser for sign-in. Clerk handles auth.
+          The bridge returns a validated token to the desktop client.
+          No embedded web-auth UI inside the game.
+        </p>
+        <ul>
+          <li><strong>Browser sign-in</strong> &mdash; familiar, robust, easy to debug</li>
+          <li><strong>Token handoff</strong> &mdash; validated token returned to Godot</li>
+          <li><strong>Refresh strategy</strong> &mdash; session renewal without re-login</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-tag"><span class="dot" style="color:var(--warm-soft)"></span>Game Contract Layer</div>
+        <h3>Shaped endpoints for the game client</h3>
+        <p>
+          Instead of forcing Godot to assemble meaning from scattered queries, a contract layer exposes
+          game-native snapshots and explicit commands.
+        </p>
+        <ul>
+          <li><strong>Snapshots</strong> &mdash; session, board, player, scene, DM feed, available interactions</li>
+          <li><strong>Commands</strong> &mdash; move_actor, interact_with_entity, submit_prompt, advance_scene</li>
+          <li><strong>Ready-to-render</strong> &mdash; the client receives state it can draw directly</li>
+        </ul>
       </article>
     </div>
   </section>
 
-  <!-- ═══ Roadmap ═══ -->
-  <section id="roadmap">
+  <!-- ═══ Gameplay ═══ -->
+  <section id="gameplay">
     <div class="sec-head">
       <div>
-        <p class="eyebrow">Roadmap</p>
-        <h2>Delivery phases</h2>
+        <p class="eyebrow">Gameplay Direction</p>
+        <h2>What this game is trying to be</h2>
       </div>
       <p class="sec-intro">
-        Four phases. Each one playable at exit. Phase 1 is already in progress.
+        Tactical enough to be legible. Exploratory enough to feel like an adventure.
+        Grounded enough to preserve D&amp;D logic. Simpler and more reproducible than a fully reactive RPG world.
       </p>
     </div>
-    <div class="g4">
-      <article class="phase">
-        <div class="phase-num">1</div>
-        <h3>Map + Camera + Fog</h3>
-        <p>The spatial foundation.</p>
+
+    <div class="g3">
+      <article class="card">
+        <div class="card-tag"><span class="dot" style="color:var(--warm)"></span>Curated Scenarios</div>
+        <h3>Stable plot spine, variable texture</h3>
+        <p>
+          The overall scenario arc, gating, clues, and transitions are authored and reliable.
+          NPC interaction texture, dialogue flavor, local reactions, and scene details vary between runs.
+        </p>
         <ul>
-          <li>Canvas tile rendering</li>
-          <li>WASD step movement</li>
-          <li>Camera follow</li>
-          <li>Fog of war (union FOV)</li>
-          <li>BSP dungeon generation</li>
+          <li><strong>Stable</strong> &mdash; arc, progression, puzzle logic, safety rails</li>
+          <li><strong>Variable</strong> &mdash; NPC tone, dialogue, clue framing, scene details</li>
         </ul>
       </article>
-      <article class="phase">
-        <div class="phase-num">2</div>
-        <h3>Rooms + Interaction</h3>
-        <p>Making the dungeon alive.</p>
+
+      <article class="card">
+        <div class="card-tag"><span class="dot" style="color:var(--teal)"></span>Exploration Mode</div>
+        <h3>Loose, discovery-focused movement</h3>
+        <p>
+          Exploration feels fluid. Click-to-move, approach NPCs, inspect objects, trigger grounded DM responses.
+          Movement precision matters less here &mdash; the focus is on discovery and choice.
+        </p>
         <ul>
-          <li>Darkvision per race</li>
-          <li>Room templates</li>
-          <li>First-entry narration</li>
-          <li>E-key interaction</li>
-          <li>Text NPC dialogue</li>
+          <li><strong>Click-to-move</strong> &mdash; strategy-style, not twitch</li>
+          <li><strong>Contextual actions</strong> &mdash; talk, inspect, advance as spatial verbs</li>
+          <li><strong>Soft grid</strong> &mdash; internal grid for distance, not visually forced</li>
         </ul>
       </article>
-      <article class="phase">
-        <div class="phase-num">3</div>
-        <h3>Combat Overhaul</h3>
-        <p>Fighting on the map.</p>
+
+      <article class="card">
+        <div class="card-tag"><span class="dot" style="color:var(--rose)"></span>Tactical Combat</div>
+        <h3>Deliberate, position-matters fighting</h3>
+        <p>
+          In combat, the grid tightens. Distance, direction, turn order, range, and positioning become explicit.
+          D&amp;D 5e movement logic applies. The board reads like a tactical diorama.
+        </p>
         <ul>
-          <li>In-place initiative</li>
-          <li>Drag-to-cast targeting</li>
-          <li>AoE previews</li>
-          <li>Weapon readiness</li>
-          <li>3D dice roller</li>
+          <li><strong>Turn-based</strong> &mdash; initiative, action economy, movement allowance</li>
+          <li><strong>Spatial targeting</strong> &mdash; range and area of effect on the grid</li>
+          <li><strong>Readability first</strong> &mdash; Wesnoth-style clarity over cinematic flash</li>
         </ul>
       </article>
-      <article class="phase">
-        <div class="phase-num">4</div>
-        <h3>Polish</h3>
-        <p>Sound, feel, and flow.</p>
+    </div>
+  </section>
+
+  <!-- ═══ First Minute ═══ -->
+  <section id="first-minute">
+    <div class="sec-head">
+      <div>
+        <p class="eyebrow">First 60 Seconds</p>
+        <h2>Already inside the adventure</h2>
+      </div>
+      <p class="sec-intro">
+        The first minute should feel like presence, not configuration. The player should understand
+        the mood, their immediate options, and why the scene is interesting before they think about menus.
+      </p>
+    </div>
+
+    <div class="g2">
+      <article class="card">
+        <div class="card-tag"><span class="dot" style="color:var(--warm)"></span>Scene Flow</div>
+        <h3>From sign-in to action in under a minute</h3>
         <ul>
-          <li>DM audio narration</li>
-          <li>Tile & token animation</li>
-          <li>Chat rail polish</li>
-          <li>Wound indicators</li>
-          <li>Session management</li>
+          <li><strong>Join the table</strong> &mdash; sign in, land in a live scenario, skip the setup funnel</li>
+          <li><strong>Enter with tension present</strong> &mdash; the scene opens with mystery, danger, or pressure</li>
+          <li><strong>Move and inspect immediately</strong> &mdash; clicking the board feels like exploring a diorama</li>
+          <li><strong>Trigger a response with consequence</strong> &mdash; an NPC reply, clue, or scene shift proves the loop fast</li>
         </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-tag"><span class="dot" style="color:var(--teal)"></span>Reference DNA</div>
+        <h3>RuneScape adventure, Wesnoth readability, D&amp;D logic</h3>
+        <p>
+          Not a giant authored CRPG. A replayable tactical session system where stable scenario structure
+          combines with bounded generative reactions from the DM and NPC layer.
+        </p>
+        <ul>
+          <li><strong>Internal grid, soft visual grid</strong> &mdash; distance stays exact without forced tabletop lines</li>
+          <li><strong>Miniatures on a map</strong> &mdash; deliberate scoping to reach a game feel faster</li>
+          <li><strong>Text DM for MVP</strong> &mdash; scene reactions matter more than voice or cinematic polish at first</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- ═══ What Makes This Different ═══ -->
+  <section id="uniqueness">
+    <div class="sec-head">
+      <div>
+        <p class="eyebrow">Differentiator</p>
+        <h2>Why this is not just another CRPG</h2>
+      </div>
+      <p class="sec-intro">
+        This is not trying to out-Baldur's Gate Baldur's Gate. The unique proposition is a replayable
+        session system with bounded generative reactivity.
+      </p>
+    </div>
+
+    <div class="g2">
+      <article class="card">
+        <div class="card-tag"><span class="dot" style="color:var(--warm)"></span>Replayable Scenarios</div>
+        <h3>Curated but never identical</h3>
+        <p>
+          The world is not purely static. Player actions influence how future scenes and interactions are shaped.
+          Same scenario, different run, different texture.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="card-tag"><span class="dot" style="color:var(--teal)"></span>Scalable Content</div>
+        <h3>Ship scenarios, not a universe</h3>
+        <p>
+          If the architecture works, more scenarios ship without needing AAA-level content depth for every branch.
+          D&amp;D-native session framing means modular scenario play, not one giant RPG.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ═══ MVP ═══ -->
+  <section id="mvp">
+    <div class="sec-head">
+      <div>
+        <p class="eyebrow">MVP Scope</p>
+        <h2>What the first version includes</h2>
+      </div>
+      <p class="sec-intro">
+        Desktop only. Text DM. 2D top-down. Placeholder art.
+        Optimize for "this feels like a game," not web parity.
+      </p>
+    </div>
+
+    <div class="g2">
+      <article class="card">
+        <div class="card-tag"><span class="dot" style="color:var(--teal)"></span>In MVP</div>
+        <h3>The playable core</h3>
+        <ul>
+          <li><strong>Desktop Godot client</strong> &mdash; 2D top-down board with placeholder art</li>
+          <li><strong>Text-only DM interaction</strong> &mdash; generated scenes and NPC dialogue</li>
+          <li><strong>One explorable scenario</strong> &mdash; multiple scenes, NPC interactions, clue progression</li>
+          <li><strong>Click-to-move exploration</strong> &mdash; spatial board with contextual actions</li>
+          <li><strong>Scene transition logic</strong> &mdash; stable progression through the scenario</li>
+          <li><strong>Browser auth bridge</strong> &mdash; Clerk sign-in, token handoff to Godot</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-tag"><span class="dot" style="color:var(--rose)"></span>Not in MVP</div>
+        <h3>Deliberately deferred</h3>
+        <ul>
+          <li>Voice interaction</li>
+          <li>Full world simulation</li>
+          <li>React feature parity</li>
+          <li>Rich cinematic presentation</li>
+          <li>Advanced live multiplayer</li>
+          <li>Polished AAA visuals</li>
+          <li>Fully open-ended agent autonomy</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- ═══ Phases ═══ -->
+  <section id="phases">
+    <div class="sec-head">
+      <div>
+        <p class="eyebrow">Phase Plan</p>
+        <h2>Delivery order</h2>
+      </div>
+      <p class="sec-intro">
+        Seven phases. Each builds on the last. The vertical slice in Phase 4
+        is the first moment the game is playable end-to-end.
+      </p>
+    </div>
+
+    <div class="phase-rail">
+      <article class="phase">
+        <div class="phase-marker">1</div>
+        <div>
+          <h3>Freeze product brief</h3>
+          <p>Lock gameplay feel, MVP boundaries, board feel, movement model, scenario structure, and generative boundaries.</p>
+          <div class="phase-items">
+            <span class="phase-chip">Gameplay feel</span>
+            <span class="phase-chip">MVP scope</span>
+            <span class="phase-chip">Movement model</span>
+            <span class="phase-chip">Generative boundaries</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="phase">
+        <div class="phase-marker">2</div>
+        <div>
+          <h3>Auth bridge</h3>
+          <p>Browser sign-in, token return to desktop, refresh strategy, expired-session handling.</p>
+          <div class="phase-items">
+            <span class="phase-chip">Clerk browser flow</span>
+            <span class="phase-chip">Token handoff</span>
+            <span class="phase-chip">Session refresh</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="phase">
+        <div class="phase-marker">3</div>
+        <div>
+          <h3>Godot-facing backend contract</h3>
+          <p>Snapshots, commands, stable scene/session payloads, and a client-safe orchestration layer.</p>
+          <div class="phase-items">
+            <span class="phase-chip">Snapshot endpoints</span>
+            <span class="phase-chip">Command contract</span>
+            <span class="phase-chip">Ready-to-render payloads</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="phase">
+        <div class="phase-marker">4</div>
+        <div>
+          <h3>Vertical slice</h3>
+          <p>One playable scenario: sign-in, session start, explorable scene, NPC interactions, clue/puzzle progression, DM text output, scene transitions.</p>
+          <div class="phase-items">
+            <span class="phase-chip">One scenario</span>
+            <span class="phase-chip">NPC interaction</span>
+            <span class="phase-chip">Clue progression</span>
+            <span class="phase-chip">Scene transitions</span>
+            <span class="phase-chip">DM text output</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="phase">
+        <div class="phase-marker">5</div>
+        <div>
+          <h3>Tactical layer</h3>
+          <p>Encounter state, pathing, turn logic, movement/range clarity, combat loop foundations.</p>
+          <div class="phase-items">
+            <span class="phase-chip">Turn-based combat</span>
+            <span class="phase-chip">Pathing</span>
+            <span class="phase-chip">Range/movement</span>
+            <span class="phase-chip">Initiative</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="phase">
+        <div class="phase-marker">6</div>
+        <div>
+          <h3>World expansion</h3>
+          <p>More scenarios, richer reactivity, better presentation, stronger content generation. Only after the loop feels good.</p>
+          <div class="phase-items">
+            <span class="phase-chip">More scenarios</span>
+            <span class="phase-chip">Richer NPC reactions</span>
+            <span class="phase-chip">Presentation polish</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="phase">
+        <div class="phase-marker">7</div>
+        <div>
+          <h3>React retirement</h3>
+          <p>Retire the old web runtime once the slice proves the direction and core flows are playable in Godot.</p>
+          <div class="phase-items">
+            <span class="phase-chip">Migration complete</span>
+            <span class="phase-chip">Web client sunset</span>
+          </div>
+        </div>
       </article>
     </div>
   </section>
@@ -970,19 +1082,18 @@
         <h2>What do you think?</h2>
       </div>
       <p class="sec-intro">
-        This is early direction feedback. Fill in the form and hit send &mdash; it goes straight to the developer.
-        You can also copy or download the response.
+        Early direction feedback on the Godot re-foundation. Fill in the form and hit send.
       </p>
     </div>
 
     <div class="feedback-split">
       <article class="form-panel">
         <h3>Your reaction</h3>
-        <p>React to the dungeon direction, systems, and overall feel.</p>
+        <p>React to the product direction, gameplay feel, and architecture decisions.</p>
 
         <form id="fb">
           <input type="hidden" name="access_key" value="96ec68f9-9d31-4f21-8ce0-d8869d0a928a">
-          <input type="hidden" name="subject" value="DND Agent Design Feedback">
+          <input type="hidden" name="subject" value="DND Agent Godot Direction Feedback">
 
           <div class="row2">
             <label>Name <input type="text" name="name" placeholder="Optional"></label>
@@ -991,21 +1102,21 @@
 
           <div class="row2">
             <label>
-              Would you play this?
+              Would you try this?
               <select name="interest">
-                <option value="Yes, this is the right direction">Yes, this is the right direction</option>
-                <option value="Maybe, depends on execution">Maybe, depends on execution</option>
-                <option value="Not convinced yet">Not convinced yet</option>
+                <option value="Yes, definitely">Yes, definitely</option>
+                <option value="Maybe, if the loop is strong">Maybe, if the loop is strong</option>
+                <option value="Not yet convinced">Not yet convinced</option>
               </select>
             </label>
             <label>
               Most exciting part?
               <select name="favorite">
-                <option value="WASD dungeon exploration">WASD dungeon exploration</option>
-                <option value="Fog of war / shared vision">Fog of war / shared vision</option>
-                <option value="In-place combat">In-place combat</option>
-                <option value="Procedural dungeon generation">Procedural dungeon generation</option>
-                <option value="Collapsible UI / less dashboard">Collapsible UI / less dashboard</option>
+                <option value="Scene-driven exploration">Scene-driven exploration</option>
+                <option value="Tactical top-down board">Tactical top-down board</option>
+                <option value="DM/NPC generative reactions">DM/NPC generative reactions</option>
+                <option value="Replayable scenario structure">Replayable scenario structure</option>
+                <option value="Desktop game feel over web app">Desktop game feel over web app</option>
               </select>
             </label>
           </div>
@@ -1013,26 +1124,26 @@
           <label>
             Biggest concern?
             <select name="concern">
-              <option value="Canvas rendering might feel janky">Canvas rendering might feel janky</option>
-              <option value="WASD might not feel natural for D&D">WASD might not feel natural for D&D</option>
-              <option value="Fog of war might be confusing">Fog of war might be confusing</option>
-              <option value="In-place combat might be too chaotic">In-place combat might be too chaotic</option>
-              <option value="Losing structured UI might hurt clarity">Losing structured UI might hurt clarity</option>
+              <option value="The game might still feel too abstract">Might still feel too abstract</option>
+              <option value="The DM/AI layer may feel unreliable">DM/AI layer may feel unreliable</option>
+              <option value="The tactics may feel too slow">Tactics may feel too slow</option>
+              <option value="I want clearer multiplayer identity">Need clearer multiplayer identity</option>
+              <option value="Godot migration is too risky">Godot migration feels too risky</option>
             </select>
           </label>
 
           <label class="slider-row">
-            How much does this feel like a real dungeon crawler?
+            How strong is the "this feels like a real game" direction?
             <div class="slider-meta">
-              <span>Not yet</span>
-              <strong id="feel-val">7 / 10</strong>
-              <span>Very much</span>
+              <span>Needs work</span>
+              <strong id="feel-val">8 / 10</strong>
+              <span>Very strong</span>
             </div>
-            <input id="feel" type="range" name="feel_score" min="1" max="10" value="7">
+            <input id="feel" type="range" name="feel_score" min="1" max="10" value="8">
           </label>
 
           <label class="slider-row">
-            How clear is the design from this page?
+            How clear are the mechanics from this page?
             <div class="slider-meta">
               <span>Confusing</span>
               <strong id="clarity-val">7 / 10</strong>
@@ -1041,28 +1152,28 @@
             <input id="clarity" type="range" name="clarity_score" min="1" max="10" value="7">
           </label>
 
+          <label>What should the first scenario feel like?
+            <textarea name="first_scenario" placeholder="Example: tense cathedral investigation with a suspicious caretaker and a clue that immediately changes the next room."></textarea>
+          </label>
+
           <div class="slider-row">
-            <span>Which words fit?</span>
+            <span>Which mood words fit best?</span>
             <div class="check-row">
-              <label class="chk"><input type="checkbox" name="mood_immersive" value="yes">Immersive</label>
-              <label class="chk"><input type="checkbox" name="mood_tactical" value="yes">Tactical</label>
-              <label class="chk"><input type="checkbox" name="mood_tense" value="yes">Tense</label>
               <label class="chk"><input type="checkbox" name="mood_mysterious" value="yes">Mysterious</label>
-              <label class="chk"><input type="checkbox" name="mood_party" value="yes">Party-driven</label>
-              <label class="chk"><input type="checkbox" name="mood_roguelike" value="yes">Roguelike</label>
+              <label class="chk"><input type="checkbox" name="mood_tactical" value="yes">Tactical</label>
+              <label class="chk"><input type="checkbox" name="mood_party" value="yes">Party-based</label>
+              <label class="chk"><input type="checkbox" name="mood_dark" value="yes">Dark-fantasy</label>
+              <label class="chk"><input type="checkbox" name="mood_adventure" value="yes">Adventure-forward</label>
+              <label class="chk"><input type="checkbox" name="mood_boardgame" value="yes">Boardgame-readable</label>
             </div>
           </div>
 
-          <label>What should the first dungeon feel like?
-            <textarea name="first_dungeon" placeholder="A narrow crypt with torchlight at the edge of your vision and something scraping behind a locked door."></textarea>
+          <label>What feels strongest right now?
+            <textarea name="strengths" placeholder="What would make you want to play this with friends?"></textarea>
           </label>
 
-          <label>What feels strongest?
-            <textarea name="strengths" placeholder="What makes you want to try this?"></textarea>
-          </label>
-
-          <label>What would you push back on?
-            <textarea name="changes" placeholder="What feels risky, unclear, or not fun enough?"></textarea>
+          <label>What would you change first?
+            <textarea name="changes" placeholder="What feels weak, vague, too risky, or not fun enough?"></textarea>
           </label>
 
           <div class="actions">
@@ -1082,14 +1193,14 @@
         <ul>
           <li>Send delivers feedback directly via email.</li>
           <li>Copy and download work offline too.</li>
-          <li>This tests the design direction, not a playable build.</li>
+          <li>This tests the product direction, not a playable build.</li>
         </ul>
       </aside>
     </div>
   </section>
 
   <footer>
-    <div>DND Agent design document &mdash; static site, hostable on GitHub Pages.</div>
+    <div>DND Agent &mdash; Godot re-foundation design document</div>
     <div class="accent" id="pages-note"></div>
   </footer>
 </main>
@@ -1117,24 +1228,24 @@
     const name = (d.get("name") || "").trim() || "Anonymous";
     const m = moods();
     return [
-      "# DND Agent Design Feedback",
+      "# Godot Direction Feedback",
       "",
       `- Name: ${name}`,
       `- Email: ${(d.get("email") || "").trim() || "Not provided"}`,
-      `- Would play: ${d.get("interest")}`,
-      `- Most exciting: ${d.get("favorite")}`,
+      `- Would try it: ${d.get("interest")}`,
+      `- Most exciting part: ${d.get("favorite")}`,
       `- Biggest concern: ${d.get("concern")}`,
-      `- Dungeon-crawler feel: ${d.get("feel_score")}/10`,
-      `- Page clarity: ${d.get("clarity_score")}/10`,
-      `- Mood words: ${m.length ? m.join(", ") : "None"}`,
+      `- Game-feel score: ${d.get("feel_score")}/10`,
+      `- Mechanics clarity: ${d.get("clarity_score")}/10`,
+      `- Mood words: ${m.length ? m.join(", ") : "None selected"}`,
       "",
-      "## First Dungeon Feel",
-      (d.get("first_dungeon") || "").trim() || "No response.",
+      "## First Scenario Feel",
+      (d.get("first_scenario") || "").trim() || "No response.",
       "",
       "## Strongest Elements",
       (d.get("strengths") || "").trim() || "No response.",
       "",
-      "## What Should Change",
+      "## What Should Change First",
       (d.get("changes") || "").trim() || "No response.",
     ].join("\n");
   }
@@ -1145,7 +1256,6 @@
     preview.textContent = md();
   }
 
-  // ── Send via Web3Forms ──
   async function send(e) {
     e.preventDefault();
     btnSend.disabled = true;
@@ -1153,7 +1263,6 @@
     statusEl.textContent = "";
     statusEl.className = "status-msg";
 
-    // Inject the markdown summary as the message body
     const data = new FormData(form);
     data.set("message", md());
 
@@ -1180,7 +1289,6 @@
     btnSend.textContent = "Send Feedback";
   }
 
-  // ── Copy ──
   async function copy() {
     await navigator.clipboard.writeText(md());
     const btn = document.getElementById("btn-copy");
@@ -1188,13 +1296,12 @@
     setTimeout(() => { btn.textContent = "Copy"; }, 1400);
   }
 
-  // ── Download ──
   function dl() {
     const blob = new Blob([md()], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `dnd-agent-feedback-${new Date().toISOString().slice(0, 10)}.md`;
+    a.download = `godot-direction-feedback-${new Date().toISOString().slice(0, 10)}.md`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1206,7 +1313,6 @@
   document.getElementById("btn-copy").addEventListener("click", copy);
   document.getElementById("btn-dl").addEventListener("click", dl);
 
-  // Pages detection
   const host = location.hostname;
   if (host.endsWith(".github.io")) {
     document.getElementById("pages-note").textContent = `Hosted on ${host}`;
