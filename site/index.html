@@ -242,7 +242,6 @@
     }
 
     .board-stage {
-      position: relative;
       min-height: 540px;
       padding: 26px;
       border-radius: 30px;
@@ -252,23 +251,6 @@
         linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.02)),
         #11151a;
       overflow: hidden;
-    }
-
-    .board-stage::before {
-      content: "";
-      position: absolute;
-      inset: 16px;
-      border-radius: 24px;
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      background:
-        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-      background-size: 42px 42px;
-      transform: perspective(840px) rotateX(54deg);
-      transform-origin: center top;
-      top: 118px;
-      height: 360px;
-      opacity: 0.95;
     }
 
     .board-header {
@@ -290,14 +272,84 @@
       font-size: 0.86rem;
     }
 
+    .scene-frame {
+      position: relative;
+      margin-top: 8px;
+      padding: 18px;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.015));
+    }
+
+    .scene-surface {
+      position: relative;
+      min-height: 290px;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background:
+        radial-gradient(circle at 78% 16%, rgba(244, 169, 73, 0.12), transparent 20%),
+        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(25, 29, 35, 0.96), rgba(18, 21, 26, 0.96));
+      background-size: auto, 42px 42px, 42px 42px, auto;
+      overflow: hidden;
+    }
+
+    .scene-surface::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 82%, rgba(255, 213, 149, 0.08), transparent 24%),
+        radial-gradient(circle at 82% 78%, rgba(111, 201, 189, 0.08), transparent 26%);
+      pointer-events: none;
+    }
+
+    .scene-tag,
+    .scene-note,
+    .step-card,
     .token,
     .poi,
     .path-node,
-    .signal-line,
-    .tooltip,
-    .rail-card {
+    .signal-line {
       position: absolute;
       z-index: 1;
+    }
+
+    .scene-tag {
+      top: 14px;
+      left: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(13, 16, 21, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .scene-note {
+      max-width: 210px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(12, 15, 19, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 34px rgba(0, 0, 0, 0.3);
+    }
+
+    .scene-note strong {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .scene-note span {
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.88rem;
     }
 
     .token {
@@ -354,53 +406,49 @@
       background: linear-gradient(90deg, rgba(255, 213, 149, 0.7), rgba(255, 213, 149, 0.08));
     }
 
-    .tooltip {
-      padding: 12px 14px;
-      max-width: 220px;
-      border-radius: 14px;
-      background: rgba(14, 17, 22, 0.94);
-      border: 1px solid rgba(255, 213, 149, 0.2);
-      box-shadow: 0 20px 34px rgba(0, 0, 0, 0.3);
+    .scene-foot {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
     }
 
-    .tooltip strong {
-      display: block;
-      margin-bottom: 4px;
-      color: var(--text);
-      font-size: 0.95rem;
-    }
-
-    .tooltip span {
-      color: var(--muted);
-      line-height: 1.45;
-      font-size: 0.88rem;
-    }
-
-    .rail-card {
-      width: 220px;
+    .step-card {
+      position: relative;
+      inset: auto;
       padding: 16px;
-      border-radius: 20px;
-      background: rgba(14, 17, 22, 0.94);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      background: rgba(255, 255, 255, 0.03);
+      min-height: 132px;
     }
 
-    .rail-card p {
-      margin: 0 0 8px;
+    .step-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 32px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: rgba(255, 213, 149, 0.14);
+      border: 1px solid rgba(255, 213, 149, 0.22);
       color: var(--warm-soft);
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      font-size: 0.72rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 10px;
     }
 
-    .rail-card strong {
+    .step-card strong {
       display: block;
       margin-bottom: 8px;
-      font-size: 1.06rem;
+      font-size: 1rem;
     }
 
-    .rail-card span {
+    .step-card p {
+      margin: 0;
       color: var(--muted);
-      line-height: 1.5;
+      line-height: 1.55;
       font-size: 0.92rem;
     }
 
@@ -810,6 +858,10 @@
       .board-stage {
         min-height: 500px;
       }
+
+      .scene-foot {
+        grid-template-columns: 1fr;
+      }
     }
 
     @media (max-width: 760px) {
@@ -842,22 +894,17 @@
         padding: 18px;
       }
 
-      .board-stage::before {
-        top: 156px;
-        height: 300px;
+      .scene-surface {
+        min-height: 320px;
       }
 
-      .rail-card {
-        width: 180px;
+      .scene-note {
+        max-width: 170px;
       }
 
       .token {
         width: 54px;
         height: 54px;
-      }
-
-      .tooltip {
-        max-width: 170px;
       }
     }
   </style>
@@ -911,48 +958,60 @@
           <div class="board-header">
             <div>
               <p class="eyebrow">Gameplay Snapshot</p>
-              <h3>Top-down scene with guided interaction</h3>
+              <h3>Top-down scene, readable steps, immediate context</h3>
             </div>
             <div class="board-badge">Placeholder art, tactical readability first</div>
           </div>
 
-          <div class="rail-card" style="top: 78px; right: 18px;">
-            <p>DM Feed</p>
-            <strong>The chapel doors groan open.</strong>
-            <span>You can question the groundskeeper, inspect the sigil, or push deeper into the crypt wing.</span>
-          </div>
+          <div class="scene-frame">
+            <div class="scene-surface">
+              <div class="scene-tag">Live Scene: Chapel Threshold</div>
 
-          <div class="rail-card" style="bottom: 24px; right: 26px;">
-            <p>Interaction Wheel</p>
-            <strong>Talk. Inspect. Advance.</strong>
-            <span>Scene actions stay readable and bounded instead of becoming a giant chat dashboard.</span>
-          </div>
+              <div class="scene-note" style="top: 22px; right: 18px;">
+                <strong>DM Context</strong>
+                <span>The chapel doors groan open. You can question the groundskeeper, inspect the sigil, or push deeper into the crypt wing.</span>
+              </div>
 
-          <div class="token party" style="left: 76px; top: 252px;">P1</div>
-          <div class="token party tiny" style="left: 154px; top: 310px;">P2</div>
-          <div class="token npc" style="left: 286px; top: 214px;">N</div>
-          <div class="token dm tiny" style="left: 448px; top: 174px;">DM</div>
+              <div class="scene-note" style="left: 18px; bottom: 18px;">
+                <strong>Why this feels different</strong>
+                <span>You start inside the scene with visible choices instead of managing the world through stacked UI panels.</span>
+              </div>
 
-          <div class="poi" style="left: 406px; top: 268px;"></div>
-          <div class="poi" style="left: 224px; top: 356px;"></div>
-          <div class="poi" style="left: 520px; top: 334px;"></div>
+              <div class="token party" style="left: 78px; top: 156px;">P1</div>
+              <div class="token party tiny" style="left: 150px; top: 214px;">P2</div>
+              <div class="token npc" style="left: 278px; top: 132px;">NPC</div>
 
-          <div class="path-node" style="left: 124px; top: 292px;"></div>
-          <div class="path-node" style="left: 166px; top: 282px;"></div>
-          <div class="path-node" style="left: 208px; top: 270px;"></div>
-          <div class="path-node" style="left: 248px; top: 247px;"></div>
+              <div class="poi" style="left: 390px; top: 194px;"></div>
+              <div class="poi" style="left: 220px; top: 262px;"></div>
+              <div class="poi" style="left: 496px; top: 232px;"></div>
 
-          <div class="signal-line" style="left: 340px; top: 240px; width: 116px; transform: rotate(-12deg);"></div>
-          <div class="signal-line" style="left: 110px; top: 342px; width: 154px; transform: rotate(-18deg);"></div>
+              <div class="path-node" style="left: 126px; top: 194px;"></div>
+              <div class="path-node" style="left: 166px; top: 186px;"></div>
+              <div class="path-node" style="left: 204px; top: 176px;"></div>
+              <div class="path-node" style="left: 242px; top: 161px;"></div>
 
-          <div class="tooltip" style="left: 256px; top: 88px;">
-            <strong>NPC Pressure</strong>
-            <span>Approaching the groundskeeper reveals a clue and changes how the next chamber is framed.</span>
-          </div>
+              <div class="signal-line" style="left: 318px; top: 178px; width: 118px; transform: rotate(-12deg);"></div>
+            </div>
 
-          <div class="tooltip" style="left: 42px; bottom: 42px;">
-            <strong>Party Presence</strong>
-            <span>The game starts with the board and the scenario, not with a stack of setup panels.</span>
+            <div class="scene-foot">
+              <article class="step-card">
+                <div class="step-chip">01</div>
+                <strong>Move on the board</strong>
+                <p>Click-to-move keeps exploration fast, spatial, and readable without feeling like form filling.</p>
+              </article>
+
+              <article class="step-card">
+                <div class="step-chip">02</div>
+                <strong>Approach pressure points</strong>
+                <p>NPCs, clues, and interactables live on the scene itself and signal where something interesting can happen.</p>
+              </article>
+
+              <article class="step-card">
+                <div class="step-chip">03</div>
+                <strong>Choose one clear action</strong>
+                <p>Talk, inspect, or advance. The game should present contextual verbs, not a giant dashboard of systems.</p>
+              </article>
+            </div>
           </div>
         </aside>
       </div>
